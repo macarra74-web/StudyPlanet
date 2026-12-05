@@ -56,18 +56,40 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{opacity:1}
 .brand{cursor:pointer}
 .brand:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:8px}
 
-/* Selector de fecha: mantener visible el icono en el tema oscuro */
-input[type="date"] {
-  color-scheme: dark !important;
-  color: var(--text);
-  min-height: 40px;
-  cursor: pointer;
-}
 
-input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: brightness(0) invert(1) !important;
-  opacity: 1 !important;
-  cursor: pointer;
-  width: 18px;
-  height: 18px;
+/* Ajustes de navegación móvil de StudyPlanet */
+@media (max-width: 760px) {
+  .sidebar-bottom {
+    display: block !important;
+    margin-top: 12px;
+  }
+
+  .sidebar-bottom #auth-open {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  #main-nav {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible !important;
+    width: 100%;
+  }
+
+  #main-nav .nav-link {
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    padding: 10px 8px;
+    gap: 7px;
+    border: 1px solid var(--line);
+  }
+
+  #main-nav .nav-link span {
+    overflow-wrap: anywhere;
+  }
 }
