@@ -1,0 +1,22 @@
+# StudyPlanet
+
+## Archivos
+- `index.html`: estructura de la web.
+- `style.css`: diseño adaptable a móvil y ordenador.
+- `script.js`: asignaturas, unidades, exámenes, calendario, notas, documentos y conexión preparada para Supabase.
+- `supabase_schema.sql`: tablas, políticas de seguridad y bucket privado para archivos.
+
+## Probar en local
+Abre `index.html` en el navegador. Sin credenciales de Supabase, la aplicación usa el almacenamiento local de ese navegador. Los archivos de prueba se guardan como datos locales; evita subir documentos muy grandes en este modo.
+
+## Conectar Supabase
+1. Crea un proyecto Supabase.
+2. En SQL Editor, ejecuta el contenido de `supabase_schema.sql`.
+3. En Project Settings > API, copia Project URL y la clave `anon`/publishable.
+4. En `script.js`, pega esos valores en `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
+5. Abre la web y usa «Iniciar sesión / Crear cuenta».
+
+La app usa Supabase Auth, las tablas `subjects`, `units`, `exams`, `documents` y el bucket privado `studyplanet-files`. Las políticas RLS limitan el acceso a los datos del usuario autenticado.
+
+## Importante
+No publiques ni compartas una clave `service_role`. En el navegador solo debe utilizarse la clave pública anon/publishable. Para un proyecto real, publica la web bajo HTTPS y revisa las políticas de seguridad antes de almacenar información importante.

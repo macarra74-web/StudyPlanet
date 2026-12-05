@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyPlanet · Tu espacio de estudio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#inicio"><span class="brand-mark">🪐</span><span>StudyPlanet</span></a>
+    <p class="nav-caption">MI ESPACIO</p>
+    <nav id="main-nav">
+      <a class="nav-link active" href="#inicio" data-page="inicio">▦ <span>Resumen</span></a>
+      <a class="nav-link" href="#calendario" data-page="calendario">▦ <span>Calendario</span></a>
+      <a class="nav-link" href="#asignaturas" data-page="asignaturas">▤ <span>Asignaturas</span></a>
+      <a class="nav-link" href="#recuperaciones" data-page="recuperaciones">↗ <span>Recuperaciones</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="user-chip"><div class="avatar">S</div><div><strong id="user-label">Modo de prueba</strong><small id="sync-label">Guardado en este dispositivo</small></div></div>
+      <button id="auth-open" class="button button-quiet full">Iniciar sesión / Crear cuenta</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div><p class="eyebrow">TU ESPACIO DE ESTUDIO</p><h1 id="page-title">Resumen</h1></div>
+      <div class="top-actions"><span id="today-label" class="today-label"></span><button class="button button-primary" id="quick-exam">＋ Añadir examen</button></div>
+    </header>
+
+    <section class="page active" id="page-inicio">
+      <div class="welcome-card"><div><p class="eyebrow light">UN PASO A LA VEZ</p><h2>Organiza tu curso.<br>Alcanza tus objetivos.</h2><p>Ten tus asignaturas, apuntes y exámenes en un solo lugar.</p></div><div class="welcome-emoji">📚</div></div>
+      <div class="stats-grid">
+        <article class="stat-card dashboard-link" data-dashboard-go="asignaturas" role="button" tabindex="0" title="Ir a asignaturas"><span class="stat-icon purple">▤</span><div><small>Asignaturas</small><strong id="stat-subjects">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="calendario" role="button" tabindex="0" title="Ir al calendario"><span class="stat-icon blue">▣</span><div><small>Próximos exámenes</small><strong id="stat-exams">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="passed" role="button" tabindex="0" title="Ver exámenes aprobados"><span class="stat-icon green">✓</span><div><small>Unidades aprobadas</small><strong id="stat-passed">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="recover" role="button" tabindex="0" title="Ver exámenes por recuperar"><span class="stat-icon orange">↻</span><div><small>Por recuperar</small><strong id="stat-failed">0</strong></div></article>
+      </div>
+      <div class="content-grid">
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LO QUE VIENE</p><h2>Próximos exámenes</h2></div><a href="#calendario" class="text-link" data-go="calendario">Ver calendario →</a></div><div id="dashboard-exams" class="stack-list"></div></section>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">TU PROGRESO</p><h2>Estado del curso</h2></div></div><div id="dashboard-progress" class="progress-list"></div></section>
+      </div>
+    </section>
+
+    <section class="page" id="page-calendario">
+      <div class="section-intro"><div><p class="eyebrow">PLANIFICACIÓN</p><h2>Calendario de exámenes</h2><p>Consulta las fechas que has apuntado para cada unidad.</p></div><button class="button button-primary" id="calendar-add">＋ Añadir examen</button></div>
+      <div class="calendar-layout">
+        <section class="panel calendar-panel">
+          <div class="calendar-toolbar"><button class="icon-button" id="prev-month" aria-label="Mes anterior">‹</button><h3 id="calendar-month"></h3><button class="icon-button" id="next-month" aria-label="Mes siguiente">›</button></div>
+          <div class="calendar-grid calendar-weekdays"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+          <div class="calendar-grid" id="calendar-days"></div>
+          <div class="legend"><span><i class="dot purple-dot"></i> Examen</span><span><i class="dot green-dot"></i> Aprobado</span><span><i class="dot red-dot"></i> Suspenso</span></div>
+        </section>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">AGENDA</p><h3 id="selected-date-title">Próximas fechas</h3></div></div><div id="selected-day-events" class="stack-list"></div></section>
+      </div>
+    </section>
+
+    <section class="page" id="page-asignaturas">
+      <div class="section-intro"><div><p class="eyebrow">TU CURSO</p><h2>Mis asignaturas</h2><p>Crea tus materias y organiza el contenido por unidades temáticas.</p></div><button class="button button-primary" id="subject-add">＋ Nueva asignatura</button></div>
+      <div id="subjects-grid" class="subjects-grid"></div>
+      <div id="subject-detail" class="panel detail-panel hidden">
+        <div class="detail-header"><button class="back-button" id="back-subjects">← Todas las asignaturas</button><div class="detail-title"><div class="subject-icon" id="detail-icon">📘</div><div><p class="eyebrow">ASIGNATURA</p><h2 id="detail-name"></h2></div></div><button class="button button-primary" id="unit-add">＋ Añadir unidad</button></div>
+        <div id="units-list" class="units-list"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-recuperaciones">
+      <div class="section-intro"><div><p class="eyebrow">SEGUIMIENTO ACADÉMICO</p><h2>Mis recuperaciones</h2><p>Identifica las unidades suspendidas o que todavía no tienen nota.</p></div></div>
+      <div class="notice">Las notas de 5 o más se consideran aprobadas. Las notas inferiores a 5 aparecen como suspensas.</div>
+      <div class="status-tabs">
+        <button class="status-tab active" data-status-view="recover">↻ Recuperar</button>
+        <button class="status-tab" data-status-view="passed">✓ Aprobados</button>
+        <button class="status-tab" data-status-view="pending">◷ Sin evaluar</button>
+      </div>
+      <div id="recovery-list" class="recovery-list"></div>
+      <div id="approved-list" class="recovery-list hidden"></div>
+      <div id="pending-list" class="recovery-list hidden"></div>
+    </section>
+
+    <footer>StudyPlanet · Tu curso, organizado en un solo planeta 🪐</footer>
+  </main>
+
+  <!-- Modal genérico -->
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-heading"><div><p class="eyebrow" id="modal-eyebrow">STUDYPLANET</p><h2 id="modal-title">Añadir</h2></div><button class="icon-button" id="modal-close" aria-label="Cerrar">×</button></div>
+      <form id="modal-form"><div id="modal-fields" class="modal-fields"></div><div class="modal-actions"><button type="button" class="button button-quiet" id="modal-cancel">Cancelar</button><button type="submit" class="button button-primary" id="modal-submit">Guardar</button></div></form>
+    </section>
+  </div>
+
+  <!-- Panel de unidad -->
+  <div class="modal-backdrop hidden" id="unit-backdrop">
+    <section class="modal modal-wide" role="dialog" aria-modal="true">
+      <div class="modal-heading"><div><p class="eyebrow" id="unit-subject-label">UNIDAD</p><h2 id="unit-modal-title">UT1</h2></div><button class="icon-button" id="unit-close">×</button></div>
+      <div class="unit-tabs"><button class="tab active" data-tab="documents">Apuntes y documentos</button><button class="tab" data-tab="exam">Examen y nota</button></div>
+      <div id="unit-documents" class="unit-tab-content">
+        <p class="muted">Sube tus materiales para tenerlos organizados dentro de esta unidad.</p>
+        <form id="upload-form" class="upload-box"><input type="file" id="document-file" required><button class="button button-primary" type="submit">Subir documento</button></form>
+        <div id="documents-list" class="documents-list"></div>
+      </div>
+      <div id="unit-exam" class="unit-tab-content hidden">
+        <form id="exam-form" class="form-grid">
+          <label>Fecha del examen<input type="date" id="exam-date"></label>
+          <label>Nota sobre 10<input type="number" id="exam-grade" min="0" max="10" step="0.1" placeholder="Ej. 7.5"></label>
+          <label class="full-span">Observaciones<textarea id="exam-notes" rows="3" placeholder="Temas que debes repasar, comentarios..."></textarea></label>
+          <div class="full-span exam-status" id="exam-status">Añade una fecha o una nota para registrar el examen.</div>
+          <div class="full-span"><button class="button button-primary" type="submit">Guardar examen</button></div>
+        </form>
+        <div id="exam-history" class="exam-history"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Autenticación Supabase -->
+  <div class="modal-backdrop hidden" id="auth-backdrop">
+    <section class="modal" role="dialog" aria-modal="true">
+      <div class="modal-heading"><div><p class="eyebrow">CUENTA PERSONAL</p><h2>StudyPlanet</h2></div><button class="icon-button" id="auth-close">×</button></div>
+      <p class="muted auth-hint">Cuando conectemos Supabase podrás crear tu cuenta y acceder a tus datos desde distintos dispositivos.</p>
+      <div class="auth-tabs"><button class="tab active" data-auth="login">Iniciar sesión</button><button class="tab" data-auth="signup">Crear cuenta</button></div>
+      <form id="auth-form" class="modal-fields">
+        <label>Correo electrónico<input type="email" id="auth-email" required placeholder="tu@email.com"></label>
+        <label>Contraseña<input type="password" id="auth-password" required minlength="6" placeholder="Mínimo 6 caracteres"></label>
+        <button class="button button-primary full" type="submit" id="auth-submit">Iniciar sesión</button>
+      </form>
+      <button class="button button-quiet full" id="auth-logout">Cerrar sesión</button>
+      <p id="auth-message" class="form-message"></p>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="script.js"></script>
+</body>
+</html>

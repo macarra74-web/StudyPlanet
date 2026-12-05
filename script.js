@@ -1,0 +1,435 @@
+// ======================================================
+// STUDYPLANET - gestión académica y preparación Supabase
+// Funciona en modo local. Al configurar Supabase, sincroniza
+// asignaturas, unidades, exámenes y documentos por usuario.
+// ======================================================
+
+const SUPABASE_URL = "https://zxsaulavhxttyuvofnls.supabase.co/"; // Pega aquí la URL de tu proyecto Supabase
+const SUPABASE_ANON_KEY = "sb_publishable_L9gNZDovWSkrmQiLahmAMg_2817UCEf"; // Pega aquí la clave anon/public
+const STORAGE_BUCKET = "studyplanet-files";
+
+const hasSupabaseConfig = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+const supabaseClient = hasSupabaseConfig
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+let currentUser = null;
+let subjects = [];
+let units = [];
+let exams = [];
+let documents = [];
+let selectedSubjectId = null;
+let selectedUnitId = null;
+let selectedDate = dateKey(new Date());
+let calendarCursor = new Date();
+let authMode = "login";
+let activeUnitTab = "documents";
+let editingExamId = null;
+
+const $ = id => document.getElementById(id);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function dateKey(date) {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function niceDate(value) {
+  if (!value) return "Fecha pendiente";
+  const [y,m,d] = value.split("-").map(Number);
+  return new Date(y,m-1,d).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"});
+}
+function toast(message) {
+  const el = $("toast"); el.textContent = message; el.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(()=>el.classList.remove("show"),2600);
+}
+function getGradeStatus(grade) {
+  if (grade === null || grade === undefined || grade === "") return "pending";
+  return Number(grade) >= 5 ? "pass" : "fail";
+}
+function statusLabel(status) {
+  return status === "pass" ? "Aprobado" : status === "fail" ? "Suspenso" : "Pendiente";
+}
+function latestExam(unitId) {
+  // El último registro guardado manda. Así, al añadir la nota a una fecha
+  // que ya estaba en el calendario, no gana por error el registro antiguo.
+  return exams.filter(e=>e.unit_id===unitId).sort((a,b)=>{
+    const created=String(b.created_at||"").localeCompare(String(a.created_at||""));
+    if(created!==0) return created;
+    return String(b.exam_date||"").localeCompare(String(a.exam_date||""));
+  })[0] || null;
+}
+function localLoad() {
+  const parse = key => { try { return JSON.parse(localStorage.getItem("sp-"+key)) || []; } catch { return []; } };
+  subjects = parse("subjects"); units = parse("units"); exams = parse("exams"); documents = parse("documents");
+  // Compatibility with the previous StudyPlanet prototype
+  if (!subjects.length) {
+    try {
+      const old = JSON.parse(localStorage.getItem("studyplanet-subjects")) || [];
+      subjects = old.map(name=>({id:uid(),name,created_at:new Date().toISOString()}));
+    } catch {}
+  }
+}
+function localSave() {
+  localStorage.setItem("sp-subjects",JSON.stringify(subjects));
+  localStorage.setItem("sp-units",JSON.stringify(units));
+  localStorage.setItem("sp-exams",JSON.stringify(exams));
+  localStorage.setItem("sp-documents",JSON.stringify(documents));
+}
+async function dbLoad() {
+  const [s,u,e,d] = await Promise.all([
+    supabaseClient.from("subjects").select("*").order("created_at"),
+    supabaseClient.from("units").select("*").order("position"),
+    supabaseClient.from("exams").select("*").order("exam_date"),
+    supabaseClient.from("documents").select("*").order("created_at")
+  ]);
+  for (const result of [s,u,e,d]) if (result.error) throw result.error;
+  subjects=s.data||[]; units=u.data||[]; exams=e.data||[]; documents=d.data||[];
+}
+async function refreshData() {
+  if (currentUser && supabaseClient) await dbLoad();
+  else localLoad();
+  renderAll();
+}
+async function insertRow(table,row) {
+  if (currentUser && supabaseClient) {
+    const {data,error}=await supabaseClient.from(table).insert(row).select().single();
+    if(error) throw error; return data;
+  }
+  return row;
+}
+async function updateRow(table,id,changes) {
+  if (currentUser && supabaseClient) {
+    const {error}=await supabaseClient.from(table).update(changes).eq("id",id);
+    if(error) throw error;
+  }
+}
+async function deleteRow(table,id) {
+  if (currentUser && supabaseClient) {
+    const {error}=await supabaseClient.from(table).delete().eq("id",id);
+    if(error) throw error;
+  }
+}
+function saveLocalIfNeeded() { if (!currentUser) localSave(); }
+
+function showPage(name) {
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${name}`));
+  document.querySelectorAll(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.page===name));
+  const titles={inicio:"Resumen",calendario:"Calendario",asignaturas:"Asignaturas",recuperaciones:"Recuperaciones"};
+  $("page-title").textContent=titles[name]||"StudyPlanet";
+  if(name==="calendario") renderCalendar();
+}
+document.querySelectorAll(".nav-link").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showPage(a.dataset.page);history.replaceState(null,"",`#${a.dataset.page}`)}));
+const brandHome=document.querySelector(".brand");
+if(brandHome) brandHome.addEventListener("click",e=>{e.preventDefault();showPage("inicio");history.replaceState(null,"","#inicio")});
+document.querySelectorAll("[data-go]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showPage(a.dataset.go);history.replaceState(null,"",`#${a.dataset.go}`)}));
+function openRecoveryView(view){
+  showPage("recuperaciones");
+  document.querySelectorAll("[data-status-view]").forEach(b=>b.classList.toggle("active",b.dataset.statusView===view));
+  $("recovery-list").classList.toggle("hidden",view!=="recover");
+  $("approved-list").classList.toggle("hidden",view!=="passed");
+  $("pending-list").classList.toggle("hidden",view!=="pending");
+  history.replaceState(null,"","#recuperaciones");
+}
+document.querySelectorAll("[data-dashboard-go]").forEach(card=>{
+  const go=()=>{const destination=card.dataset.dashboardGo;if(destination==="recover"||destination==="passed")openRecoveryView(destination);else{showPage(destination);history.replaceState(null,"",`#${destination}`)}};
+  card.addEventListener("click",go);card.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();go()}});
+});
+function renderAll() { renderSubjects(); renderDashboard(); renderCalendar(); renderRecoveries(); updateUserUI(); }
+function renderDashboard() {
+  $("stat-subjects").textContent=subjects.length;
+  // En el resumen solo contamos el examen más reciente de cada unidad.
+  // Si ya tiene nota (aprobado o suspendido), está completado y no aparece como próximo.
+  const upcoming=units.map(unit=>latestExam(unit.id)).filter(e=>e && e.exam_date && e.exam_date>=dateKey(new Date()) && getGradeStatus(e.grade)==="pending").sort((a,b)=>a.exam_date.localeCompare(b.exam_date));
+  $("stat-exams").textContent=upcoming.length;
+  $("stat-passed").textContent=units.filter(u=>latestExam(u.id) && getGradeStatus(latestExam(u.id).grade)==="pass").length;
+  $("stat-failed").textContent=units.filter(u=>latestExam(u.id) && getGradeStatus(latestExam(u.id).grade)==="fail").length;
+  const host=$("dashboard-exams"); host.innerHTML="";
+  if(!upcoming.length) host.innerHTML='<div class="empty">Todavía no tienes exámenes programados.</div>';
+  upcoming.slice(0,5).forEach(e=>{
+    const unit=units.find(u=>u.id===e.unit_id), subject=subjects.find(s=>s.id===e.subject_id);
+    const row=document.createElement("div"); row.className="list-row dashboard-clickable"; row.tabIndex=0; row.setAttribute("role","button"); row.innerHTML=`<div><strong>${esc(e.title||unit?.name||"Examen")}</strong><small>${esc(subject?.name||"Asignatura")} · ${esc(unit?.name||"Unidad")} · ${niceDate(e.exam_date)}</small></div><span class="pill">Próximo</span>`;
+    const goCalendar=()=>{showPage("calendario");calendarCursor=new Date(e.exam_date+"T12:00:00");selectedDate=e.exam_date;renderCalendar();history.replaceState(null,"","#calendario")};
+    row.addEventListener("click",goCalendar); row.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();goCalendar()}}); host.appendChild(row);
+  });
+  const progress=$("dashboard-progress"); progress.innerHTML="";
+  if(!subjects.length){progress.innerHTML='<div class="empty">Añade asignaturas para ver tu progreso.</div>';return;}
+  subjects.forEach(s=>{
+    const su=units.filter(u=>u.subject_id===s.id), passed=su.filter(u=>{const e=latestExam(u.id);return e&&getGradeStatus(e.grade)==="pass"}).length;
+    const percent=su.length?Math.round(passed/su.length*100):0;
+    const row=document.createElement("div"); row.className="progress-row dashboard-clickable"; row.tabIndex=0; row.setAttribute("role","button"); row.innerHTML=`<div class="progress-label"><span>${esc(s.name)}</span><span>${passed}/${su.length} aprobadas</span></div><div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div>`;
+    const goSubjects=()=>{showPage("asignaturas");selectedSubjectId=null;renderSubjects();history.replaceState(null,"","#asignaturas")};
+    row.addEventListener("click",goSubjects); row.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();goSubjects()}}); progress.appendChild(row);
+  });
+}
+function renderSubjects() {
+  const grid=$("subjects-grid"); grid.classList.toggle("hidden",Boolean(selectedSubjectId)); grid.innerHTML="";
+  if(!subjects.length) grid.innerHTML='<div class="panel empty">Todavía no has creado asignaturas. Pulsa «Nueva asignatura» para empezar.</div>';
+  subjects.forEach((s,i)=>{
+    const su=units.filter(u=>u.subject_id===s.id), failed=su.filter(u=>{const e=latestExam(u.id);return e&&getGradeStatus(e.grade)==="fail"}).length;
+    const card=document.createElement("article"); card.className="subject-card"; card.innerHTML=`<div class="subject-card-top"><div class="subject-icon">${["📘","📐","🧪","💻","🌍","📝"][i%6]}</div><span class="pill">${su.length} UT</span></div><h3>${esc(s.name)}</h3><p>${failed?`${failed} unidad(es) suspendida(s)`:"Organiza tus unidades y apuntes"}</p><div class="subject-stats"><span>▤ ${su.length} unidades</span><span>↻ ${failed} por recuperar</span></div>`;
+    card.addEventListener("click",()=>openSubject(s.id)); grid.appendChild(card);
+  });
+  $("subject-detail").classList.toggle("hidden",!selectedSubjectId);
+  if(selectedSubjectId) renderSubjectDetail();
+}
+function openSubject(id) { selectedSubjectId=id; renderSubjects(); }
+function renderSubjectDetail() {
+  const s=subjects.find(x=>x.id===selectedSubjectId); if(!s){selectedSubjectId=null;renderSubjects();return;}
+  $("detail-name").textContent=s.name; $("detail-icon").textContent="📘";
+  const host=$("units-list"); host.innerHTML="";
+  const list=units.filter(u=>u.subject_id===s.id).sort((a,b)=>(a.position||0)-(b.position||0));
+  if(!list.length) host.innerHTML='<div class="empty">Esta asignatura todavía no tiene unidades. Añade la primera UT.</div>';
+  list.forEach(u=>{
+    const e=latestExam(u.id), status=e?getGradeStatus(e.grade):"pending";
+    const docs=documents.filter(d=>d.unit_id===u.id).length;
+    const node=document.createElement("article");node.className="unit-card";
+    node.innerHTML=`<div class="unit-card-head"><div><h3>${esc(u.name)}</h3><p>${docs} documento(s) · ${e?.exam_date?`Examen: ${niceDate(e.exam_date)}`:"Sin fecha de examen"}</p></div><div class="unit-actions"><button class="small-button" data-open="${esc(u.id)}">Abrir unidad</button><button class="small-button" data-edit="${esc(u.id)}">Renombrar</button><button class="small-button" data-delete="${esc(u.id)}">Eliminar</button></div></div><div class="unit-meta"><span>Resultado: <b class="pill ${status}">${e&&e.grade!==null?`${statusLabel(status)} · ${e.grade}/10`:"Sin nota"}</b></span></div>`;
+    node.querySelector("[data-open]").addEventListener("click",()=>openUnit(u.id));
+    node.querySelector("[data-edit]").addEventListener("click",()=>editUnit(u.id));
+    node.querySelector("[data-delete]").addEventListener("click",()=>removeUnit(u.id));
+    host.appendChild(node);
+  });
+}
+$("subject-add").addEventListener("click",()=>openFormModal("Nueva asignatura","Nombre de la asignatura",[{name:"name",label:"Nombre",placeholder:"Ej. Matemáticas",required:true}],async v=>{
+  if(subjects.some(s=>s.name.toLowerCase()===v.name.toLowerCase())) throw Error("Ya existe esa asignatura.");
+  const row={id:uid(),name:v.name.trim(),created_at:new Date().toISOString()};
+  if(currentUser) row.user_id=currentUser.id;
+  const saved=await insertRow("subjects",row);subjects.push(saved);saveLocalIfNeeded();renderAll();toast("Asignatura creada.");
+}));
+$("back-subjects").addEventListener("click",()=>{selectedSubjectId=null;renderSubjects()});
+$("unit-add").addEventListener("click",()=>openFormModal("Nueva unidad","Organiza el temario",[{name:"name",label:"Nombre de la unidad",placeholder:"Ej. UT1 · Números",required:true}],async v=>{
+  const row={id:uid(),subject_id:selectedSubjectId,name:v.name.trim(),position:units.filter(u=>u.subject_id===selectedSubjectId).length,user_id:currentUser?.id||null};
+  const saved=await insertRow("units",row);units.push(saved);saveLocalIfNeeded();renderSubjectDetail();renderDashboard();toast("Unidad creada.");
+}));
+async function editUnit(id){const u=units.find(x=>x.id===id);openFormModal("Renombrar unidad","",[{name:"name",label:"Nombre",value:u.name,required:true}],async v=>{await updateRow("units",id,{name:v.name.trim()});u.name=v.name.trim();saveLocalIfNeeded();renderSubjectDetail();renderDashboard();toast("Unidad actualizada.")})}
+async function removeUnit(id){
+  if(documents.some(d=>d.unit_id===id)){toast("Primero elimina los documentos de esta unidad.");return;}
+  if(!confirm("¿Eliminar esta unidad y sus exámenes?"))return;
+  for(const e of exams.filter(x=>x.unit_id===id))await deleteRow("exams",e.id);
+  exams=exams.filter(x=>x.unit_id!==id);await deleteRow("units",id);units=units.filter(x=>x.id!==id);saveLocalIfNeeded();renderSubjectDetail();renderAll();toast("Unidad eliminada.");
+}
+
+function openUnit(id) {
+  selectedUnitId=id;activeUnitTab="documents";
+  const u=units.find(x=>x.id===id),s=subjects.find(x=>x.id===u.subject_id);
+  $("unit-modal-title").textContent=u.name;$("unit-subject-label").textContent=s?.name||"UNIDAD";
+  $("unit-backdrop").classList.remove("hidden");showUnitTab("documents");renderDocuments();renderExamEditor();
+}
+function closeUnit(){$("unit-backdrop").classList.add("hidden");selectedUnitId=null}
+$("unit-close").addEventListener("click",closeUnit);
+$("unit-backdrop").addEventListener("click",e=>{if(e.target===$("unit-backdrop"))closeUnit()});
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showUnitTab(b.dataset.tab)));
+function showUnitTab(tab){activeUnitTab=tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));$("unit-documents").classList.toggle("hidden",tab!=="documents");$("unit-exam").classList.toggle("hidden",tab!=="exam")}
+function renderDocuments(){
+  const host=$("documents-list");host.innerHTML="";const list=documents.filter(d=>d.unit_id===selectedUnitId);
+  if(!list.length)host.innerHTML='<div class="empty">Todavía no hay apuntes subidos.</div>';
+  list.forEach(d=>{
+    const row=document.createElement("div");row.className="document-row";
+    row.innerHTML=`<div><strong>📄 ${esc(d.file_name)}</strong><small>${d.file_size?`${(d.file_size/1024/1024).toFixed(2)} MB · `:""}${new Date(d.created_at).toLocaleDateString("es-ES")}</small></div><div class="document-actions"><button class="small-button" data-download>Descargar</button><button class="small-button" data-remove>Eliminar</button></div>`;
+    row.querySelector("[data-download]").addEventListener("click",()=>downloadDocument(d));
+    row.querySelector("[data-remove]").addEventListener("click",()=>removeDocument(d));
+    host.appendChild(row);
+  });
+}
+$("upload-form").addEventListener("submit",async e=>{
+  e.preventDefault();const file=$("document-file").files[0];if(!file||!selectedUnitId)return;
+  try{
+    if(currentUser&&supabaseClient){
+      const path=`${currentUser.id}/${selectedUnitId}/${uid()}-${file.name}`;
+      const {error:upErr}=await supabaseClient.storage.from(STORAGE_BUCKET).upload(path,file,{upsert:false});
+      if(upErr)throw upErr;
+      const row={id:uid(),unit_id:selectedUnitId,file_name:file.name,file_path:path,file_size:file.size,mime_type:file.type,user_id:currentUser.id,created_at:new Date().toISOString()};
+      const {data,error}=await supabaseClient.from("documents").insert(row).select().single();if(error)throw error;documents.push(data);
+    }else{
+      const dataUrl=await fileToDataURL(file);
+      documents.push({id:uid(),unit_id:selectedUnitId,file_name:file.name,file_size:file.size,mime_type:file.type,data_url:dataUrl,created_at:new Date().toISOString()});
+      saveLocalIfNeeded();
+    }
+    $("upload-form").reset();renderDocuments();renderSubjectDetail();toast("Documento añadido.");
+  }catch(err){alert("No se pudo subir el documento: "+err.message)}
+});
+function fileToDataURL(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
+async function downloadDocument(d){
+  try{
+    let url=d.data_url;
+    if(currentUser&&supabaseClient){const {data,error}=await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(d.file_path,60);if(error)throw error;url=data.signedUrl}
+    if(!url)throw Error("No se encontró el archivo.");
+    const a=document.createElement("a");a.href=url;a.download=d.file_name;a.target="_blank";document.body.appendChild(a);a.click();a.remove();
+  }catch(err){alert("No se pudo descargar: "+err.message)}
+}
+async function removeDocument(d){
+  if(!confirm(`¿Eliminar ${d.file_name}?`))return;
+  try{
+    if(currentUser&&supabaseClient){const {error}=await supabaseClient.storage.from(STORAGE_BUCKET).remove([d.file_path]);if(error)throw error;await deleteRow("documents",d.id)}
+    documents=documents.filter(x=>x.id!==d.id);saveLocalIfNeeded();renderDocuments();renderSubjectDetail();toast("Documento eliminado.");
+  }catch(err){alert("No se pudo eliminar: "+err.message)}
+}
+
+function renderExamEditor(){
+  const e=latestExam(selectedUnitId);
+  editingExamId=e?.id||null;
+  $("exam-date").value=e?.exam_date||"";$("exam-grade").value=e?.grade??"";$("exam-notes").value=e?.notes||"";
+  updateExamStatus();
+  const host=$("exam-history");host.innerHTML="";
+  const history=exams.filter(x=>x.unit_id===selectedUnitId).sort((a,b)=>(b.exam_date||"").localeCompare(a.exam_date||""));
+  if(history.length){
+    host.innerHTML='<div class="history-heading"><h3>Registro de exámenes</h3><button type="button" class="small-button" id="new-exam-entry">＋ Nuevo examen</button></div>';
+    history.forEach(x=>{
+      const row=document.createElement("div");row.className="list-row";
+      row.innerHTML=`<div><strong>${x.exam_date?niceDate(x.exam_date):"Sin fecha"}</strong><small>${esc(x.notes||"Sin observaciones")}</small></div><div class="history-actions"><span class="pill ${getGradeStatus(x.grade)}">${x.grade===null?"Sin nota":`${statusLabel(getGradeStatus(x.grade))} · ${x.grade}/10`}</span><button type="button" class="small-button" data-edit-exam>Editar</button></div>`;
+      row.querySelector('[data-edit-exam]').addEventListener('click',()=>{
+        editingExamId=x.id;$("exam-date").value=x.exam_date||"";$("exam-grade").value=x.grade??"";$("exam-notes").value=x.notes||"";updateExamStatus();toast("Puedes modificar la fecha, la nota y las observaciones.");
+      });
+      host.appendChild(row);
+    });
+    $("new-exam-entry").addEventListener("click",()=>{editingExamId=null;$("exam-date").value="";$("exam-grade").value="";$("exam-notes").value="";updateExamStatus();toast("Nuevo examen: completa sus datos.")});
+  }
+}
+
+function updateExamStatus(){
+  const value=$("exam-grade").value;const status=getGradeStatus(value);
+  $("exam-status").textContent=value===""?"Añade una nota para conocer el resultado.":`Resultado automático: ${statusLabel(status)} (${value}/10).`;
+  $("exam-status").style.color=status==="pass"?"#80e4b5":status==="fail"?"#ff9aaa":"";
+}
+$("exam-grade").addEventListener("input",updateExamStatus);
+$("exam-form").addEventListener("submit",async e=>{
+  e.preventDefault();const date=$("exam-date").value||null,grade=$("exam-grade").value===""?null:Number($("exam-grade").value),notes=$("exam-notes").value.trim();
+  if(grade!==null&&(grade<0||grade>10)){alert("La nota debe estar entre 0 y 10.");return}
+  try{
+    const existing=editingExamId?exams.find(x=>x.id===editingExamId):null;
+    if(existing){
+      const changes={exam_date:date,grade,notes,created_at:new Date().toISOString()};
+      await updateRow("exams",existing.id,changes);Object.assign(existing,changes);
+    }else{
+      const row={id:uid(),unit_id:selectedUnitId,subject_id:units.find(u=>u.id===selectedUnitId).subject_id,exam_date:date,grade,notes,user_id:currentUser?.id||null,created_at:new Date().toISOString()};
+      const saved=await insertRow("exams",row);exams.push(saved);editingExamId=saved.id;
+    }
+    saveLocalIfNeeded();renderExamEditor();renderSubjectDetail();renderAll();toast("Examen guardado correctamente.");
+  }catch(err){alert("No se pudo guardar el examen: "+err.message)}
+});
+
+// El campo input type=date abre el calendario nativo del navegador al seleccionarlo.
+
+
+function renderRecoveries(){
+  const views={recover:$("recovery-list"),passed:$("approved-list"),pending:$("pending-list")};
+  Object.values(views).forEach(host=>host.innerHTML="");
+  if(!subjects.length){Object.values(views).forEach(host=>host.innerHTML='<div class="panel empty">Primero añade alguna asignatura y sus unidades.</div>');return}
+  const groups={recover:[],passed:[],pending:[]};
+  subjects.forEach(subject=>{
+    const rows=units.filter(u=>u.subject_id===subject.id).map(unit=>({unit,exam:latestExam(unit.id)}));
+    for(const row of rows){const status=row.exam?getGradeStatus(row.exam.grade):"pending";groups[status==="fail"?"recover":status==="pass"?"passed":"pending"].push({...row,subject})}
+  });
+  const empty={recover:"No tienes unidades suspendidas. ¡Buen trabajo!",passed:"Todavía no tienes exámenes aprobados registrados.",pending:"No hay unidades pendientes de evaluar."};
+  Object.entries(groups).forEach(([key,rows])=>{
+    const host=views[key];
+    if(!rows.length){host.innerHTML=`<div class="panel empty">${empty[key]}</div>`;return}
+    const bySubject=new Map();rows.forEach(row=>{if(!bySubject.has(row.subject.id))bySubject.set(row.subject.id,{subject:row.subject,items:[]});bySubject.get(row.subject.id).items.push(row)});
+    bySubject.forEach(group=>{
+      const section=document.createElement("section");section.className="recovery-group";
+      section.innerHTML=`<h3>${esc(group.subject.name)} <span class="pill ${key==="passed"?"pass":key==="recover"?"fail":"pending"}">${group.items.length} ${key==="passed"?"aprobado(s)":key==="recover"?"por recuperar":"sin evaluar"}</span></h3>`;
+      group.items.forEach(({unit,exam})=>{
+        const item=document.createElement("div");item.className="recovery-item";
+        item.innerHTML=`<div><strong>${esc(unit.name)}</strong><small>${exam?.grade!==null&&exam?.grade!==undefined?`Nota: ${exam.grade}/10`:("Todavía sin nota")}${exam?.exam_date?` · ${niceDate(exam.exam_date)}`:""}</small></div><span class="pill ${key==="passed"?"pass":key==="recover"?"fail":"pending"}">${key==="passed"?"Aprobado":key==="recover"?"Recuperar":"Sin evaluar"}</span>`;
+        item.addEventListener("click",()=>{showPage("asignaturas");openSubject(group.subject.id);setTimeout(()=>{openUnit(unit.id);showUnitTab("exam")},0)});section.appendChild(item);
+      });host.appendChild(section);
+    });
+  });
+}
+document.querySelectorAll("[data-status-view]").forEach(button=>button.addEventListener("click",()=>openRecoveryView(button.dataset.statusView)));
+
+function renderCalendar(){
+  const year=calendarCursor.getFullYear(),month=calendarCursor.getMonth();
+  $("calendar-month").textContent=new Date(year,month,1).toLocaleDateString("es-ES",{month:"long",year:"numeric"});
+  const first=new Date(year,month,1),offset=(first.getDay()+6)%7,days=new Date(year,month+1,0).getDate(),prevDays=new Date(year,month,0).getDate();
+  const host=$("calendar-days");host.innerHTML="";
+  for(let i=0;i<42;i++){
+    let date,muted=false;
+    if(i<offset){date=new Date(year,month-1,prevDays-offset+i+1);muted=true}
+    else if(i>=offset+days){date=new Date(year,month+1,i-offset-days+1);muted=true}
+    else date=new Date(year,month,i-offset+1);
+    const key=dateKey(date),events=exams.filter(e=>e.exam_date===key);
+    const cell=document.createElement("button");cell.className="day-cell"+(muted?" muted-day":"")+(key===selectedDate?" selected":"")+(key===dateKey(new Date())?" today":"");
+    cell.innerHTML=`<span class="day-number">${date.getDate()}</span><span class="day-dots">${events.slice(0,4).map(e=>{const st=getGradeStatus(e.grade);return `<i class="dot ${st==="pass"?"green-dot":st==="fail"?"red-dot":"purple-dot"}"></i>`}).join("")}</span>`;
+    cell.addEventListener("click",()=>{selectedDate=key;renderCalendar()});host.appendChild(cell);
+  }
+  const todays=exams.filter(e=>e.exam_date===selectedDate);
+  $("selected-date-title").textContent=niceDate(selectedDate);
+  const eventHost=$("selected-day-events");eventHost.innerHTML="";
+  if(!todays.length)eventHost.innerHTML='<div class="empty">No tienes exámenes apuntados para este día.</div>';
+  todays.forEach(e=>{
+    const s=subjects.find(x=>x.id===e.subject_id),u=units.find(x=>x.id===e.unit_id),st=getGradeStatus(e.grade);
+    eventHost.insertAdjacentHTML("beforeend",`<div class="list-row"><div><strong>${esc(s?.name||"Asignatura")} · ${esc(u?.name||"Unidad")}</strong><small>${esc(e.title||"Examen")} ${e.grade!==null?`· Nota: ${e.grade}/10`:""}</small></div><span class="pill ${st}">${statusLabel(st)}</span></div>`);
+  });
+}
+$("prev-month").addEventListener("click",()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()});
+$("next-month").addEventListener("click",()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()});
+$("quick-exam").addEventListener("click",()=>startExamCreation());
+$("calendar-add").addEventListener("click",()=>startExamCreation());
+function startExamCreation(){
+  if(!subjects.length){toast("Primero crea una asignatura y una unidad.");showPage("asignaturas");return}
+  const choices=units.map(u=>({value:u.id,label:`${subjects.find(s=>s.id===u.subject_id)?.name||"Asignatura"} — ${u.name}`}));
+  if(!choices.length){toast("Primero crea una unidad dentro de una asignatura.");showPage("asignaturas");return}
+  openFormModal("Añadir fecha de examen","Selecciona la unidad",[
+    {name:"unit_id",label:"Asignatura y unidad",type:"select",options:choices,required:true},
+    {name:"date",label:"Fecha del examen",type:"date",required:true}
+  ],async v=>{
+    const unit=units.find(u=>u.id===v.unit_id);
+    const row={id:uid(),unit_id:unit.id,subject_id:unit.subject_id,exam_date:v.date,grade:null,notes:"",user_id:currentUser?.id||null,created_at:new Date().toISOString()};
+    const saved=await insertRow("exams",row);exams.push(saved);saveLocalIfNeeded();renderAll();calendarCursor=new Date(v.date+"T12:00:00");selectedDate=v.date;renderCalendar();toast("Fecha de examen añadida.");
+  });
+}
+
+function openFormModal(title,eyebrow,fields,onSave){
+  $("modal-title").textContent=title;$("modal-eyebrow").textContent=eyebrow||"STUDYPLANET";
+  const host=$("modal-fields");host.innerHTML="";
+  fields.forEach(f=>{
+    const label=document.createElement("label");label.textContent=f.label;
+    let input;
+    if(f.type==="select"){input=document.createElement("select");input.innerHTML='<option value="">Selecciona...</option>'+f.options.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}
+    else{input=document.createElement("input");input.type=f.type||"text";input.placeholder=f.placeholder||"";if(f.value)input.value=f.value}
+    input.name=f.name;input.required=Boolean(f.required);label.appendChild(input);host.appendChild(label);
+  });
+  $("modal-backdrop").classList.remove("hidden");
+  $("modal-form").onsubmit=async e=>{
+    e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget).entries());
+    try{await onSave(values);$("modal-backdrop").classList.add("hidden");}catch(err){alert(err.message||"Ha ocurrido un error.")}
+  };
+  $("modal-form").reset();
+  fields.forEach(f=>{const el=$("modal-fields").querySelector(`[name="${f.name}"]`);if(el&&f.value)el.value=f.value});
+}
+function closeModal(){$("modal-backdrop").classList.add("hidden")}
+$("modal-close").addEventListener("click",closeModal);$("modal-cancel").addEventListener("click",closeModal);
+$("modal-backdrop").addEventListener("click",e=>{if(e.target===$("modal-backdrop"))closeModal()});
+
+function updateUserUI(){
+  $("user-label").textContent=currentUser?.email||"Modo de prueba";
+  $("sync-label").textContent=currentUser?"Sincronizado con Supabase":"Guardado en este dispositivo";
+  $("auth-open").textContent=currentUser?"Cuenta conectada":"Iniciar sesión / Crear cuenta";
+}
+$("auth-open").addEventListener("click",()=>{$("auth-backdrop").classList.remove("hidden");$("auth-logout").classList.toggle("hidden",!currentUser);$("auth-message").textContent=hasSupabaseConfig?"":"Primero tendremos que añadir la URL y la clave de Supabase en script.js."});
+$("auth-close").addEventListener("click",()=>$("auth-backdrop").classList.add("hidden"));
+document.querySelectorAll("[data-auth]").forEach(b=>b.addEventListener("click",()=>{authMode=b.dataset.auth;document.querySelectorAll("[data-auth]").forEach(x=>x.classList.toggle("active",x===b));$("auth-submit").textContent=authMode==="login"?"Iniciar sesión":"Crear cuenta"}));
+$("auth-form").addEventListener("submit",async e=>{
+  e.preventDefault();if(!supabaseClient){$("auth-message").textContent="La conexión con Supabase todavía no está configurada. La app sigue funcionando en modo de prueba.";return}
+  const email=$("auth-email").value,password=$("auth-password").value;
+  const result=authMode==="signup"?await supabaseClient.auth.signUp({email,password}):await supabaseClient.auth.signInWithPassword({email,password});
+  if(result.error){$("auth-message").textContent=result.error.message;return}
+  currentUser=result.data.user;$("auth-message").textContent=authMode==="signup"?"Cuenta creada. Revisa tu correo si Supabase solicita confirmación.":"Sesión iniciada.";
+  try{await refreshData()}catch(err){$("auth-message").textContent="Cuenta conectada, pero hubo un problema cargando los datos: "+err.message}
+  $("auth-logout").classList.remove("hidden");updateUserUI();
+});
+$("auth-logout").addEventListener("click",async()=>{
+  if(supabaseClient)await supabaseClient.auth.signOut();
+  currentUser=null;localLoad();renderAll();$("auth-message").textContent="Has cerrado sesión."; $("auth-logout").classList.add("hidden");
+});
+async function initialize(){
+  $("today-label").textContent=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+  if(supabaseClient){
+    const {data}=await supabaseClient.auth.getSession();currentUser=data.session?.user||null;
+    supabaseClient.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;try{await refreshData()}catch(err){console.error(err);toast("Error sincronizando: "+err.message)}});
+  }
+  try{await refreshData()}catch(err){console.error(err);toast("No se pudieron cargar los datos: "+err.message)}
+  const hash=location.hash.replace("#","");if(["inicio","calendario","asignaturas","recuperaciones"].includes(hash))showPage(hash);
+}
+initialize();
