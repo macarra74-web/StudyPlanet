@@ -108,4 +108,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .sidebar {
     padding-bottom: 12px;
   }
+  {
+  .modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .modal-actions button {
+    width: 100%;
+  }
+}
 }
