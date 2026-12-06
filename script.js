@@ -456,27 +456,140 @@ function updateUserUI(){
   $("sync-label").textContent=currentUser?"Sincronizado con Supabase":"Guardado en este dispositivo";
   $("auth-open").textContent=currentUser?"Cuenta conectada":"Iniciar sesión / Crear cuenta";
 }
-$("auth-open").addEventListener("click",()=>{$("auth-backdrop").classList.remove("hidden");$("auth-logout").classList.toggle("hidden",!currentUser);$("auth-message").textContent=hasSupabaseConfig?"":"Primero tendremos que añadir la URL y la clave de Supabase en script.js."});
-$("auth-close").addEventListener("click",()=>$("auth-backdrop").classList.add("hidden"));
-document.querySelectorAll("[data-auth]").forEach(b=>b.addEventListener("click",()=>{authMode=b.dataset.auth;document.querySelectorAll("[data-auth]").forEach(x=>x.classList.toggle("active",x===b));$("auth-submit").textContent=authMode==="login"?"Iniciar sesión":"Crear cuenta"}));
+function clearAuthFields(){
+  $("auth-form").reset();
+  $("auth-email").value="";
+  $("auth-password").value="";
+}
+function closeAuthModal(){
+  $("auth-backdrop").classList.add("hidden");
+  clearAuthFields();
+}
+$("auth-open").addEventListener("click",()=>{
+  clearAuthFields();
+  $("auth-backdrop").classList.remove("hidden");
+  $("auth-logout").classList.toggle("hidden",!currentUser);
+  $("auth-delete").classList.toggle("hidden",!currentUser);
+  $("auth-message").textContent=hasSupabaseConfig?"":"Primero tendremos que añadir la URL y la clave de Supabase en script.js.";
+  if(currentUser) $("auth-message").textContent="Tu sesión ya está iniciada.";
+});
+$("auth-close").addEventListener("click",closeAuthModal);
+document.querySelectorAll("[data-auth]").forEach(b=>b.addEventListener("click",()=>{
+  authMode=b.dataset.auth;
+  document.querySelectorAll("[data-auth]").forEach(x=>x.classList.toggle("active",x===b));
+  $("auth-submit").textContent=authMode==="login"?"Iniciar sesión":"Crear cuenta";
+  $("auth-message").textContent="";
+  clearAuthFields();
+}));
 $("auth-form").addEventListener("submit",async e=>{
-  e.preventDefault();if(!supabaseClient){$("auth-message").textContent="La conexión con Supabase todavía no está configurada. La app sigue funcionando en modo de prueba.";return}
-  const email=$("auth-email").value,password=$("auth-password").value;
-  const result=authMode==="signup"?await supabaseClient.auth.signUp({email,password}):await supabaseClient.auth.signInWithPassword({email,password});
-  if(result.error){$("auth-message").textContent=result.error.message;return}
-  currentUser=result.data.user;$("auth-message").textContent=authMode==="signup"?"Cuenta creada. Revisa tu correo si Supabase solicita confirmación.":"Sesión iniciada.";
-  try{await refreshData()}catch(err){$("auth-message").textContent="Cuenta conectada, pero hubo un problema cargando los datos: "+err.message}
-  $("auth-logout").classList.remove("hidden");updateUserUI();
+  e.preventDefault();
+  if(!supabaseClient){
+    $("auth-message").textContent="La conexión con Supabase todavía no está configurada. La app sigue funcionando en modo de prueba.";
+    return;
+  }
+  const email=$("auth-email").value.trim();
+  const password=$("auth-password").value;
+  const result=authMode==="signup"
+    ? await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: window.location.origin }
+      })
+    : await supabaseClient.auth.signInWithPassword({email,password});
+  if(result.error){
+    $("auth-message").textContent=result.error.message;
+    return;
+  }
+  currentUser=result.data.user;
+  clearAuthFields();
+  if(authMode==="signup" && !result.data.session){
+    $("auth-message").textContent="Cuenta creada. Revisa tu correo para confirmar la dirección antes de iniciar sesión.";
+    return;
+  }
+  try{
+    await refreshData();
+  }catch(err){
+    $("auth-message").textContent="Cuenta conectada, pero hubo un problema cargando los datos: "+err.message;
+    return;
+  }
+  updateUserUI();
+  $("auth-logout").classList.remove("hidden");
+  closeAuthModal();
+  showPage("inicio");
+  toast("Sesión iniciada correctamente.");
 });
 $("auth-logout").addEventListener("click",async()=>{
-  if(supabaseClient)await supabaseClient.auth.signOut();
-  currentUser=null;localLoad();renderAll();$("auth-message").textContent="Has cerrado sesión."; $("auth-logout").classList.add("hidden");
+  if(supabaseClient) await supabaseClient.auth.signOut();
+  currentUser=null;
+  localLoad();
+  renderAll();
+  clearAuthFields();
+  $("auth-message").textContent="Has cerrado sesión.";
+  $("auth-logout").classList.add("hidden");
+  updateUserUI();
+});
+
+$("auth-delete").addEventListener("click",async()=>{
+  if(!supabaseClient || !currentUser){
+    $("auth-message").textContent="Debes iniciar sesión para eliminar tu cuenta.";
+    return;
+  }
+  const confirmed=window.confirm(
+    "¿Seguro que quieres eliminar tu cuenta de StudyPlanet? Se borrarán permanentemente tu cuenta, asignaturas, unidades, exámenes y documentos. Esta acción no se puede deshacer."
+  );
+  if(!confirmed) return;
+
+  const button=$("auth-delete");
+  button.disabled=true;
+  button.textContent="Eliminando cuenta...";
+  $("auth-message").textContent="Estamos eliminando tu cuenta y tus archivos...";
+  try{
+    const {data,error}=await supabaseClient.functions.invoke("delete-account");
+    if(error) throw error;
+    if(data?.error) throw new Error(data.error);
+
+    await supabaseClient.auth.signOut();
+    currentUser=null;
+    subjects=[]; units=[]; exams=[]; documents=[];
+    localStorage.removeItem("sp-subjects");
+    localStorage.removeItem("sp-units");
+    localStorage.removeItem("sp-exams");
+    localStorage.removeItem("sp-documents");
+    renderAll();
+    closeAuthModal();
+    $("auth-logout").classList.add("hidden");
+    $("auth-delete").classList.add("hidden");
+    updateUserUI();
+    showPage("inicio");
+    toast("Tu cuenta y sus datos se han eliminado.");
+  }catch(err){
+    console.error(err);
+    $("auth-message").textContent="No se pudo eliminar la cuenta: "+(err.message||"Error desconocido")+". Comprueba que la función delete-account esté configurada en Supabase.";
+  }finally{
+    button.disabled=false;
+    button.textContent="Eliminar mi cuenta";
+  }
 });
 async function initialize(){
   $("today-label").textContent=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
   if(supabaseClient){
     const {data}=await supabaseClient.auth.getSession();currentUser=data.session?.user||null;
-    supabaseClient.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;try{await refreshData()}catch(err){console.error(err);toast("Error sincronizando: "+err.message)}});
+    supabaseClient.auth.onAuthStateChange(async(event,session)=>{
+      currentUser=session?.user||null;
+      try{
+        await refreshData();
+        if(event==="SIGNED_IN" && currentUser){
+          updateUserUI();
+          $("auth-logout").classList.remove("hidden");
+          closeAuthModal();
+          showPage("inicio");
+          toast("Correo confirmado. Has iniciado sesión.");
+        }
+      }catch(err){
+        console.error(err);
+        toast("Error sincronizando: "+err.message);
+      }
+    });
   }
   try{await refreshData()}catch(err){console.error(err);toast("No se pudieron cargar los datos: "+err.message)}
   const hash=location.hash.replace("#","");
