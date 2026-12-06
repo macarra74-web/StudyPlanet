@@ -118,21 +118,58 @@ function showPage(name) {
   $("page-title").textContent=titles[name]||"StudyPlanet";
   if(name==="calendario") renderCalendar();
 }
-document.querySelectorAll(".nav-link").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showPage(a.dataset.page);history.replaceState(null,"",`#${a.dataset.page}`)}));
+function saveNavigationState(state, hash, replace=false) {
+  const method = replace ? "replaceState" : "pushState";
+  history[method](state, "", hash);
+}
+function navigateToPage(name) {
+  selectedSubjectId = null;
+  selectedUnitId = null;
+  $("unit-backdrop").classList.add("hidden");
+  showPage(name);
+  saveNavigationState({studyPlanet:true, page:name}, `#${name}`);
+}
+document.querySelectorAll(".nav-link").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigateToPage(a.dataset.page)}));
 const brandHome=document.querySelector(".brand");
-if(brandHome) brandHome.addEventListener("click",e=>{e.preventDefault();showPage("inicio");history.replaceState(null,"","#inicio")});
-document.querySelectorAll("[data-go]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showPage(a.dataset.go);history.replaceState(null,"",`#${a.dataset.go}`)}));
-function openRecoveryView(view){
+if(brandHome) brandHome.addEventListener("click",e=>{e.preventDefault();navigateToPage("inicio")});
+document.querySelectorAll("[data-go]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();navigateToPage(a.dataset.go)}));
+function openRecoveryView(view, addHistory=true){
+  selectedSubjectId = null;
+  selectedUnitId = null;
+  $("unit-backdrop").classList.add("hidden");
   showPage("recuperaciones");
   document.querySelectorAll("[data-status-view]").forEach(b=>b.classList.toggle("active",b.dataset.statusView===view));
   $("recovery-list").classList.toggle("hidden",view!=="recover");
   $("approved-list").classList.toggle("hidden",view!=="passed");
   $("pending-list").classList.toggle("hidden",view!=="pending");
-  history.replaceState(null,"","#recuperaciones");
+  if(addHistory) saveNavigationState({studyPlanet:true, page:"recuperaciones", recoveryView:view}, "#recuperaciones");
 }
 document.querySelectorAll("[data-dashboard-go]").forEach(card=>{
-  const go=()=>{const destination=card.dataset.dashboardGo;if(destination==="recover"||destination==="passed")openRecoveryView(destination);else{showPage(destination);history.replaceState(null,"",`#${destination}`)}};
+  const go=()=>{const destination=card.dataset.dashboardGo;if(destination==="recover"||destination==="passed"||destination==="pending")openRecoveryView(destination);else navigateToPage(destination)};
   card.addEventListener("click",go);card.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();go()}});
+});
+window.addEventListener("popstate", event => {
+  const state = event.state;
+  if (!state || !state.studyPlanet) {
+    // Si el navegador vuelve a una entrada anterior a StudyPlanet, no forzamos
+    // la salida: recuperamos la pantalla principal de la aplicación.
+    selectedSubjectId = null;
+    selectedUnitId = null;
+    $("unit-backdrop").classList.add("hidden");
+    showPage("inicio");
+    saveNavigationState({studyPlanet:true, page:"inicio"}, "#inicio", true);
+    return;
+  }
+  selectedSubjectId = state.subjectId || null;
+  selectedUnitId = null;
+  $("unit-backdrop").classList.add("hidden");
+  showPage(state.page || "inicio");
+  if (selectedSubjectId) renderSubjects();
+  if (state.recoveryView) openRecoveryView(state.recoveryView, false);
+  if (state.unitId) {
+    selectedUnitId = state.unitId;
+    openUnit(state.unitId, false);
+  }
 });
 function renderAll() { renderSubjects(); renderDashboard(); renderCalendar(); renderRecoveries(); updateUserUI(); }
 function renderDashboard() {
@@ -148,7 +185,7 @@ function renderDashboard() {
   upcoming.slice(0,5).forEach(e=>{
     const unit=units.find(u=>u.id===e.unit_id), subject=subjects.find(s=>s.id===e.subject_id);
     const row=document.createElement("div"); row.className="list-row dashboard-clickable"; row.tabIndex=0; row.setAttribute("role","button"); row.innerHTML=`<div><strong>${esc(e.title||unit?.name||"Examen")}</strong><small>${esc(subject?.name||"Asignatura")} · ${esc(unit?.name||"Unidad")} · ${niceDate(e.exam_date)}</small></div><span class="pill">Próximo</span>`;
-    const goCalendar=()=>{showPage("calendario");calendarCursor=new Date(e.exam_date+"T12:00:00");selectedDate=e.exam_date;renderCalendar();history.replaceState(null,"","#calendario")};
+    const goCalendar=()=>{navigateToPage("calendario");calendarCursor=new Date(e.exam_date+"T12:00:00");selectedDate=e.exam_date;renderCalendar()};
     row.addEventListener("click",goCalendar); row.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();goCalendar()}}); host.appendChild(row);
   });
   const progress=$("dashboard-progress"); progress.innerHTML="";
@@ -157,7 +194,7 @@ function renderDashboard() {
     const su=units.filter(u=>u.subject_id===s.id), passed=su.filter(u=>{const e=latestExam(u.id);return e&&getGradeStatus(e.grade)==="pass"}).length;
     const percent=su.length?Math.round(passed/su.length*100):0;
     const row=document.createElement("div"); row.className="progress-row dashboard-clickable"; row.tabIndex=0; row.setAttribute("role","button"); row.innerHTML=`<div class="progress-label"><span>${esc(s.name)}</span><span>${passed}/${su.length} aprobadas</span></div><div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div>`;
-    const goSubjects=()=>{showPage("asignaturas");selectedSubjectId=null;renderSubjects();history.replaceState(null,"","#asignaturas")};
+    const goSubjects=()=>{navigateToPage("asignaturas");renderSubjects()};
     row.addEventListener("click",goSubjects); row.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();goSubjects()}}); progress.appendChild(row);
   });
 }
@@ -172,7 +209,11 @@ function renderSubjects() {
   $("subject-detail").classList.toggle("hidden",!selectedSubjectId);
   if(selectedSubjectId) renderSubjectDetail();
 }
-function openSubject(id) { selectedSubjectId=id; renderSubjects(); }
+function openSubject(id, addHistory=true) {
+  selectedSubjectId=id;
+  renderSubjects();
+  if(addHistory) saveNavigationState({studyPlanet:true, page:"asignaturas", subjectId:id}, "#asignaturas");
+}
 function renderSubjectDetail() {
   const s=subjects.find(x=>x.id===selectedSubjectId); if(!s){selectedSubjectId=null;renderSubjects();return;}
   $("detail-name").textContent=s.name; $("detail-icon").textContent="📘";
@@ -196,7 +237,10 @@ $("subject-add").addEventListener("click",()=>openFormModal("Nueva asignatura","
   if(currentUser) row.user_id=currentUser.id;
   const saved=await insertRow("subjects",row);subjects.push(saved);saveLocalIfNeeded();renderAll();toast("Asignatura creada.");
 }));
-$("back-subjects").addEventListener("click",()=>{selectedSubjectId=null;renderSubjects()});
+$("back-subjects").addEventListener("click",()=>{
+  if(selectedSubjectId && history.state?.studyPlanet && history.state.subjectId) history.back();
+  else {selectedSubjectId=null;renderSubjects();}
+});
 $("unit-add").addEventListener("click",()=>openFormModal("Nueva unidad","Organiza el temario",[{name:"name",label:"Nombre de la unidad",placeholder:"Ej. UT1 · Números",required:true}],async v=>{
   const row={id:uid(),subject_id:selectedSubjectId,name:v.name.trim(),position:units.filter(u=>u.subject_id===selectedSubjectId).length,user_id:currentUser?.id||null};
   const saved=await insertRow("units",row);units.push(saved);saveLocalIfNeeded();renderSubjectDetail();renderDashboard();toast("Unidad creada.");
@@ -209,11 +253,12 @@ async function removeUnit(id){
   exams=exams.filter(x=>x.unit_id!==id);await deleteRow("units",id);units=units.filter(x=>x.id!==id);saveLocalIfNeeded();renderSubjectDetail();renderAll();toast("Unidad eliminada.");
 }
 
-function openUnit(id) {
+function openUnit(id, addHistory=true) {
   selectedUnitId=id;activeUnitTab="documents";
   const u=units.find(x=>x.id===id),s=subjects.find(x=>x.id===u.subject_id);
   $("unit-modal-title").textContent=u.name;$("unit-subject-label").textContent=s?.name||"UNIDAD";
   $("unit-backdrop").classList.remove("hidden");showUnitTab("documents");renderDocuments();renderExamEditor();
+  if(addHistory) saveNavigationState({studyPlanet:true, page:"asignaturas", subjectId:selectedSubjectId, unitId:id}, "#asignaturas");
 }
 function closeUnit(){$("unit-backdrop").classList.add("hidden");selectedUnitId=null}
 $("unit-close").addEventListener("click",closeUnit);
@@ -331,7 +376,11 @@ function renderRecoveries(){
       group.items.forEach(({unit,exam})=>{
         const item=document.createElement("div");item.className="recovery-item";
         item.innerHTML=`<div><strong>${esc(unit.name)}</strong><small>${exam?.grade!==null&&exam?.grade!==undefined?`Nota: ${exam.grade}/10`:("Todavía sin nota")}${exam?.exam_date?` · ${niceDate(exam.exam_date)}`:""}</small></div><span class="pill ${key==="passed"?"pass":key==="recover"?"fail":"pending"}">${key==="passed"?"Aprobado":key==="recover"?"Recuperar":"Sin evaluar"}</span>`;
-        item.addEventListener("click",()=>{showPage("asignaturas");openSubject(group.subject.id);setTimeout(()=>{openUnit(unit.id);showUnitTab("exam")},0)});section.appendChild(item);
+        item.addEventListener("click",()=>{
+        navigateToPage("asignaturas");
+        openSubject(group.subject.id);
+        setTimeout(()=>{openUnit(unit.id);showUnitTab("exam")},0);
+      });section.appendChild(item);
       });host.appendChild(section);
     });
   });
@@ -430,6 +479,9 @@ async function initialize(){
     supabaseClient.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;try{await refreshData()}catch(err){console.error(err);toast("Error sincronizando: "+err.message)}});
   }
   try{await refreshData()}catch(err){console.error(err);toast("No se pudieron cargar los datos: "+err.message)}
-  const hash=location.hash.replace("#","");if(["inicio","calendario","asignaturas","recuperaciones"].includes(hash))showPage(hash);
+  const hash=location.hash.replace("#","");
+  const initialPage=["inicio","calendario","asignaturas","recuperaciones"].includes(hash)?hash:"inicio";
+  showPage(initialPage);
+  saveNavigationState({studyPlanet:true, page:initialPage}, `#${initialPage}`, true);
 }
 initialize();
