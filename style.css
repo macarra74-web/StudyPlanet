@@ -72,6 +72,39 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   height: 18px;
 }
 
+/* BOTONES DE CUENTA: MÓVIL Y ESCRITORIO */
+#auth-backdrop #auth-submit,
+#auth-backdrop #auth-logout,
+#auth-backdrop #auth-delete {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 10px;
+  margin-bottom: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Iniciar sesión */
+#auth-backdrop #auth-submit {
+  background: #9485ff;
+  color: #111329;
+}
+
+/* Cerrar sesión */
+#auth-backdrop #auth-logout {
+  background: #394d70 !important;
+  color: #ffffff !important;
+  border: 1px solid #7189b5 !important;
+}
+
+/* Eliminar cuenta */
+#auth-backdrop #auth-delete {
+  background: #713447 !important;
+  color: #ffffff !important;
+  border: 1px solid #ff778c !important;
+}
 
 /* Mejoras de navegación móvil */
 @media (max-width: 760px) {
@@ -108,29 +141,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .sidebar {
     padding-bottom: 12px;
   }
-  #auth-backdrop #auth-submit,
+   #auth-backdrop #auth-submit,
   #auth-backdrop #auth-logout,
   #auth-backdrop #auth-delete {
-    display: block;
-    width: 100%;
-    min-height: 40px;
-    margin-top: 14px;
-    margin-bottom: 0;
-    border-radius: 12px;
-    font-size: 15px;
-    font-weight: 700;
-  }
-  /* Botón cerrar sesión */
-  #auth-backdrop #auth-logout {
-    background: #394d70 !important;
-    color: #ffffff !important;
-    border: 1px solid #7189b5 !important;
-  }
-
-  /* Botón eliminar cuenta */
-  #auth-backdrop #auth-delete {
-    background: #713447 !important;
-    color: #ffffff !important;
-    border: 1px solid #ff778c !important;
+    min-height: 42px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    font-size: 12px;
   }
 }
