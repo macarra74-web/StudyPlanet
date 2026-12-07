@@ -241,3 +241,181 @@ body.light-theme #page-inicio .welcome-card{color:#fff}
 #page-inicio .mini-icon,#page-inicio .tip-icon{border-radius:12px}
 .stat-icon svg,.nav-icon svg,.mini-icon svg,.subject-icon svg,.tip-icon svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:700px){#page-inicio .stat-card{min-height:92px;padding:14px 12px;gap:10px}#page-inicio .stat-icon{width:38px;height:38px;flex-basis:38px}#page-inicio .stat-card strong{font-size:24px}}
+
+/* ==========================================================
+   STUDYPLANET · REDISEÑO VISUAL REFORZADO
+   Jerarquía tipográfica, tarjetas amplias e iconos coherentes
+   ========================================================== */
+:root{
+  --bg:#0b1020;--sidebar:#111a31;--panel:#17233b;--panel2:#202f4d;
+  --line:#344565;--text:#f7f8ff;--muted:#b0bdd5;
+  --purple:#a393ff;--purple2:#7868ee;--green:#57d6a0;
+  --blue:#65b8ff;--orange:#ffbd70;--red:#ff8298;
+}
+body{font-size:15px;line-height:1.55;letter-spacing:.005em}
+.sidebar{width:252px;padding:27px 18px;background:linear-gradient(180deg,#121d37 0%,#10182d 100%);border-right:1px solid #344263}
+.brand{font-size:24px;padding-bottom:38px;letter-spacing:-.04em}
+.brand-mark{width:42px;height:42px;border-radius:13px}
+.brand-mark svg{width:27px;height:27px}
+.nav-caption,.eyebrow{font-size:11px;letter-spacing:1.35px}
+#main-nav{gap:9px}
+.nav-link{min-height:47px;padding:12px 14px;gap:13px;border-radius:12px;font-size:15px;font-weight:650}
+.nav-link.active{background:linear-gradient(100deg,#5145b8,#315caa);box-shadow:0 7px 18px rgba(67,83,194,.24),inset 3px 0 #b6aaff}
+.nav-icon{width:26px;height:26px;color:#b8adff}
+.nav-icon svg{width:21px;height:21px;stroke-width:2}
+.main{margin-left:252px;padding:34px clamp(24px,4vw,58px) 34px;max-width:1700px}
+.topbar{margin-bottom:30px}
+.topbar h1{font-size:32px;letter-spacing:-.045em}
+.topbar .eyebrow{font-size:11px}
+.today-label{font-size:13px}
+.course-date label{font-size:10px}
+.course-date select{font-size:13px;padding:10px 14px;background:#174d3e;border-color:#328b69;color:#b7f4d7}
+.button{font-size:14px;padding:12px 17px;border-radius:11px}
+.button-primary{background:linear-gradient(110deg,#7467ee,#4389ed);color:#fff;box-shadow:0 7px 18px rgba(76,100,220,.2)}
+.button-primary:hover{background:linear-gradient(110deg,#887bff,#579aff)}
+.button-quiet{font-size:14px}
+#page-inicio .welcome-card{min-height:160px;padding:30px 34px;border-radius:21px;background:radial-gradient(circle at 88% 18%,rgba(153,139,255,.25),transparent 25%),linear-gradient(110deg,#37317a 0%,#293c70 58%,#24517b 100%);box-shadow:0 15px 32px rgba(2,8,24,.25)}
+#page-inicio .welcome-card h2{font-size:32px}
+#page-inicio .welcome-card p:last-child{font-size:14px}
+#page-inicio .welcome-card .eyebrow{font-size:11px}
+.welcome-emoji{width:86px;height:86px;border-radius:24px}
+.welcome-emoji svg{width:54px;height:54px}
+#page-inicio .stats-grid{gap:16px;margin-bottom:22px}
+#page-inicio .stat-card{min-height:118px;padding:21px 20px;gap:16px;border-radius:18px;background:linear-gradient(145deg,#202e4c,#18243c);border-color:#405477;box-shadow:0 10px 25px rgba(1,7,20,.22)}
+#page-inicio .stat-card:before{top:17px;bottom:17px;width:4px}
+#page-inicio .stat-icon{width:52px;height:52px;flex-basis:52px;border-radius:16px}
+#page-inicio .stat-icon svg{width:25px;height:25px;stroke-width:2.1}
+#page-inicio .stat-card small{font-size:14px;color:#c3cce0;margin-bottom:6px}
+#page-inicio .stat-card strong{font-size:34px}
+#page-inicio .content-grid{gap:18px}
+#page-inicio .content-grid>.panel{padding:23px 24px;border-radius:18px;background:linear-gradient(150deg,#192640,#151f35);border-color:#354767;min-height:220px}
+#page-inicio .panel-heading{margin-bottom:18px}
+#page-inicio .panel-heading .eyebrow{font-size:10px}
+#page-inicio .panel-heading h2{font-size:20px}
+#page-inicio .text-link{font-size:13px}
+#page-inicio .list-row{padding:13px 10px;gap:13px;border:1px solid rgba(112,135,177,.16);border-radius:12px;background:#202f4c;margin-bottom:8px}
+#page-inicio .list-row-copy strong{font-size:14px;line-height:1.45}
+#page-inicio .list-row-copy small{font-size:12px;line-height:1.5}
+#page-inicio .mini-icon{width:39px;height:39px;border-radius:12px}
+#page-inicio .mini-icon svg{width:20px;height:20px}
+#page-inicio .pill{font-size:11px;padding:6px 10px}
+#page-inicio .progress-row{padding:13px 0}
+#page-inicio .progress-label{font-size:13px;margin-bottom:9px}
+#page-inicio .progress-track{height:10px}
+#page-inicio .tip-panel p{font-size:14px;line-height:1.8}
+#page-inicio .tip-icon{width:43px;height:43px}
+
+/* Todas las asignaturas: lectura más cómoda y tarjetas más visuales */
+.section-intro{margin-bottom:24px;align-items:flex-end}
+.section-intro h2{font-size:28px;letter-spacing:-.035em}
+.section-intro p:last-child{font-size:14px;line-height:1.65}
+.section-intro .eyebrow{font-size:11px}
+.subjects-grid{grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:18px}
+.subject-card{padding:22px;border-radius:17px;background:linear-gradient(145deg,#1d2b48,#17233a);border-color:#3a4d70;box-shadow:0 9px 22px rgba(1,7,20,.15)}
+.subject-card:hover{transform:translateY(-4px);border-color:#9889ff;box-shadow:0 15px 28px rgba(3,8,25,.25)}
+.subject-icon{width:52px;height:52px;border-radius:15px;background:linear-gradient(145deg,rgba(132,112,255,.25),rgba(70,143,225,.15));color:#c0b7ff}
+.subject-icon svg{width:28px;height:28px;stroke-width:2.1}
+.subject-card h3{font-size:19px;line-height:1.35;margin:17px 0 8px;letter-spacing:-.02em}
+.subject-card p{font-size:14px;line-height:1.55;color:#b7c3d9}
+.subject-card .subject-stats{gap:15px;margin-top:18px;padding-top:15px;font-size:13px;color:#bdc9df}
+.subject-card .pill{font-size:12px;padding:7px 10px}
+.back-button{font-size:14px;padding:10px 13px;border:1px solid #46577a;border-radius:10px;background:#202f4c}
+.detail-title h2{font-size:25px}
+.detail-title .eyebrow{font-size:11px}
+.unit-card{border-radius:15px;background:#1b2943;border-color:#394d70}
+.unit-card-head{padding:19px}
+.unit-card-head h3{font-size:18px}
+.unit-card-head p{font-size:13px;line-height:1.55}
+.small-button{font-size:13px;padding:10px 12px;border-radius:9px}
+.unit-meta{padding:0 19px 17px}
+.unit-meta span{font-size:13px}
+
+/* Calendario, recuperaciones, cuenta y configuración */
+.panel{padding:24px;border-radius:17px}
+.calendar-toolbar h3{font-size:20px}
+.day-cell{min-height:76px;font-size:14px;padding:10px}
+.calendar-weekdays span{font-size:13px}
+.legend{font-size:13px}
+.notice{font-size:14px;padding:16px 18px}
+.status-tab{font-size:14px;padding:11px 15px}
+.recovery-group{padding:21px;border-radius:16px}
+.recovery-group h3{font-size:18px}
+.recovery-item{padding:15px;border-radius:12px}
+.recovery-item strong{font-size:15px}
+.recovery-item small{font-size:13px}
+.settings-panel{max-width:900px;padding:30px}
+.settings-panel h3{font-size:20px}
+.settings-grid label{font-size:14px;gap:9px}
+.settings-grid input,.settings-grid select{font-size:15px;padding:13px 14px}
+.settings-actions{margin-top:27px}
+.account-panel{padding:30px;border-radius:18px}
+.account-avatar{width:68px;height:68px;border-radius:20px}
+.account-avatar svg{width:34px;height:34px}
+.account-panel h3{font-size:20px}
+.account-panel .muted{font-size:14px}
+footer{font-size:12px;padding:20px 0}
+
+/* Formularios y diálogos legibles */
+.modal{font-size:14px;border-radius:18px}
+.modal-heading h2{font-size:23px}
+.modal-fields label,.form-grid label{font-size:14px;gap:8px}
+.modal-fields input,.modal-fields select,.form-grid input,.form-grid textarea{font-size:15px;padding:12px 13px}
+.muted,.empty{font-size:14px}
+
+/* Tema claro coherente con la maqueta, manteniendo el oscuro disponible */
+body.light-theme{--bg:#edf2ff;--sidebar:#17264a;--panel:#fff;--panel2:#f3f6ff;--line:#d7e0f3;--text:#17213a;--muted:#63718e;background:var(--bg)}
+body.light-theme .sidebar{background:linear-gradient(180deg,#1a2e59,#142345);border-color:#2b4270}
+body.light-theme .sidebar .brand,body.light-theme .sidebar .nav-link{color:#eef2ff}
+body.light-theme .nav-link.active{background:linear-gradient(100deg,#5145b8,#315caa)}
+body.light-theme .subject-card,body.light-theme #page-inicio .content-grid>.panel,body.light-theme #page-inicio .stat-card,body.light-theme .panel{background:#fff;border-color:#dbe3f4;box-shadow:0 10px 25px rgba(35,59,110,.08)}
+body.light-theme .subject-card p,body.light-theme .subject-card .subject-stats{color:#65718a}
+body.light-theme #page-inicio .list-row{background:#f2f5fc;border-color:#e4e9f5}
+body.light-theme #page-inicio .list-row-copy small{color:#6b7892}
+body.light-theme #page-inicio .stat-card small{color:#65718a}
+body.light-theme .unit-card,body.light-theme .recovery-item{background:#f4f6fc;border-color:#dfe6f3}
+body.light-theme .settings-grid input,body.light-theme .settings-grid select{background:#f7f9ff;color:#202b45;border-color:#d7e0f0}
+body.light-theme .back-button{background:#f3f5fc;color:#4f48a8;border-color:#d9def0}
+
+@media(max-width:1100px){
+ .main{padding-left:25px;padding-right:25px}
+ #page-inicio .content-grid{grid-template-columns:1fr 1fr}
+ .subjects-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+}
+@media(max-width:760px){
+ .sidebar{width:auto;position:relative;inset:auto;padding:15px 16px 13px;border-right:0;border-bottom:1px solid var(--line)}
+ .brand{padding:0 5px 13px;font-size:21px}
+ .nav-caption{padding-bottom:8px}
+ #main-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .nav-link{min-height:43px;padding:9px 6px;font-size:12px;gap:5px;flex-direction:column}
+ .nav-icon{height:20px;width:20px}.nav-icon svg{width:18px;height:18px}
+ .main{margin-left:0;padding:22px 16px 26px}
+ .topbar{align-items:flex-start;margin-bottom:22px;flex-wrap:wrap}
+ .topbar h1{font-size:28px}
+ .top-actions{width:100%;justify-content:space-between;align-items:center}
+ #page-inicio .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #page-inicio .content-grid{grid-template-columns:1fr}
+ #page-inicio .content-grid>.panel{min-height:0}
+ .section-intro{align-items:flex-start;flex-direction:column}
+ .section-actions{width:100%}.section-actions .button{flex:1}
+ .subjects-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .subject-card{padding:16px}.subject-card h3{font-size:17px}
+ .calendar-layout{grid-template-columns:1fr}
+ .day-cell{min-height:54px}
+}
+@media(max-width:460px){
+ #main-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .main{padding:18px 12px 22px}
+ #page-inicio .welcome-card{min-height:130px;padding:20px}
+ #page-inicio .welcome-card h2{font-size:25px}
+ #page-inicio .stat-card{min-height:96px;padding:13px 11px;gap:9px}
+ #page-inicio .stat-icon{width:38px;height:38px;flex-basis:38px}
+ #page-inicio .stat-card small{font-size:11px}
+ #page-inicio .stat-card strong{font-size:25px}
+ .subjects-grid{grid-template-columns:1fr}
+ .subject-card h3{font-size:18px}
+ .detail-header{align-items:flex-start}
+ .detail-header .button{width:100%}
+ .unit-card-head{align-items:flex-start;flex-direction:column}
+ .unit-actions{width:100%}.unit-actions button{flex:1}
+ .course-date select{max-width:165px}
+}
