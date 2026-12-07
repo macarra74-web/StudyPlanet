@@ -251,9 +251,15 @@ $("subject-add").addEventListener("click",()=>openFormModal("Nueva asignatura","
   if(currentUser) row.user_id=currentUser.id;
   const saved=await insertRow("subjects",row);subjects.push(saved);saveLocalIfNeeded();renderAll();toast("Asignatura creada.");
 }));
-$("back-subjects").addEventListener("click",()=>{
-  if(selectedSubjectId && history.state?.studyPlanet && history.state.subjectId) history.back();
-  else {selectedSubjectId=null;renderSubjects();}
+$("back-subjects").addEventListener("click",(event)=>{
+  event.preventDefault();
+  // Volver directamente al listado; no depender del historial del navegador.
+  selectedSubjectId = null;
+  selectedUnitId = null;
+  $("unit-backdrop").classList.add("hidden");
+  renderSubjects();
+  showPage("asignaturas");
+  saveNavigationState({studyPlanet:true,page:"asignaturas"},"#asignaturas",true);
 });
 $("unit-add").addEventListener("click",()=>openFormModal("Nueva unidad","Organiza el temario",[{name:"name",label:"Nombre de la unidad",placeholder:"Ej. UT1 · Números",required:true}],async v=>{
   const row={id:uid(),subject_id:selectedSubjectId,name:v.name.trim(),position:units.filter(u=>u.subject_id===selectedSubjectId).length,user_id:currentUser?.id||null};
@@ -593,16 +599,44 @@ function saveSettings(){
   appSettings={...appSettings,language:$("app-language").value,theme:$("app-theme").value};
   localStorage.setItem("sp-settings",JSON.stringify(appSettings));
   applyTheme();
-  $("settings-status").textContent="Preferencias guardadas en este dispositivo.";
-  toast("Configuración guardada.");
+  applyLanguage();
+  $("settings-status").textContent=appSettings.language==="en"?"Preferences saved on this device.":appSettings.language==="ca"?"Preferències desades en aquest dispositiu.":"Preferencias guardadas en este dispositivo.";
+  toast(appSettings.language==="en"?"Settings saved.":appSettings.language==="ca"?"Configuració desada.":"Configuración guardada.");
 }
 function applyTheme(){document.body.classList.toggle("light-theme",appSettings.theme==="light")}
+const translations={
+  ca:{"MI ESPACIO":"EL MEU ESPAI","TU ESPACIO DE ESTUDIO":"EL TEU ESPAI D'ESTUDI","Resumen":"Resum","Calendario":"Calendari","Asignaturas":"Assignatures","Mis asignaturas":"Les meves assignatures","Recuperaciones":"Recuperacions","Mis recuperaciones":"Les meves recuperacions","Configuración":"Configuració","Cuenta":"Compte","Curso académico":"Curs acadèmic","¡Hola!":"Hola!","Cada pequeño avance cuenta. Sigue a tu ritmo.":"Cada petit avanç compta. Continua al teu ritme.","Próximos exámenes":"Propers exàmens","Unidades aprobadas":"Unitats aprovades","Por recuperar":"Per recuperar","LO QUE VIENE":"EL QUE VE","Ver calendario →":"Veure calendari →","TU PROGRESO":"EL TEU PROGRÉS","Tu progreso general":"El teu progrés general","TU ACTIVIDAD":"LA TEVA ACTIVITAT","Últimas actividades":"Últimes activitats","UN CONSEJO PARA TI":"UN CONSELL PER A TU","Consejo de StudyPlanet":"Consell de StudyPlanet","Añadir examen":"Afegir examen","Nueva asignatura":"Nova assignatura","Todas las asignaturas":"Totes les assignatures","Añadir unidad":"Afegir unitat","PLANIFICACIÓN":"PLANIFICACIÓ","Calendario de exámenes":"Calendari d'exàmens","AGENDA":"AGENDA","Preferencias":"Preferències","Idioma":"Idioma","Apariencia":"Aparença","Modo oscuro":"Mode fosc","Modo claro":"Mode clar","Guardar configuración":"Desar configuració","TU PERFIL":"EL TEU PERFIL","Iniciar sesión / Crear cuenta":"Iniciar sessió / Crear compte"},
+  en:{"MI ESPACIO":"MY SPACE","TU ESPACIO DE ESTUDIO":"YOUR STUDY SPACE","Resumen":"Dashboard","Calendario":"Calendar","Asignaturas":"Subjects","Mis asignaturas":"My subjects","Recuperaciones":"Resits","Mis recuperaciones":"My resits","Configuración":"Settings","Cuenta":"Account","Curso académico":"Academic year","¡Hola!":"Hello!","Cada pequeño avance cuenta. Sigue a tu ritmo.":"Every small step counts. Keep going at your own pace.","Próximos exámenes":"Upcoming exams","Unidades aprobadas":"Units passed","Por recuperar":"To resit","LO QUE VIENE":"COMING UP","Ver calendario →":"View calendar →","TU PROGRESO":"YOUR PROGRESS","Tu progreso general":"Overall progress","TU ACTIVIDAD":"YOUR ACTIVITY","Últimas actividades":"Recent activity","UN CONSEJO PARA TI":"A TIP FOR YOU","Consejo de StudyPlanet":"StudyPlanet tip","Añadir examen":"Add exam","Nueva asignatura":"New subject","Todas las asignaturas":"All subjects","Añadir unidad":"Add unit","PLANIFICACIÓN":"PLANNING","Calendario de exámenes":"Exam calendar","AGENDA":"AGENDA","Preferencias":"Preferences","Idioma":"Language","Apariencia":"Appearance","Modo oscuro":"Dark mode","Modo claro":"Light mode","Guardar configuración":"Save settings","TU PERFIL":"YOUR PROFILE","Iniciar sesión / Crear cuenta":"Log in / Sign up"}
+};
+const originalTextNodes=new WeakMap();
+function applyLanguage(){
+  const lang=appSettings.language||"es", dict=translations[lang]||{};
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  let node; while((node=walker.nextNode())){
+    if(!originalTextNodes.has(node)) originalTextNodes.set(node,node.nodeValue);
+    const original=originalTextNodes.get(node), key=original.trim();
+    if(!key) continue;
+    const translated=dict[key];
+    if(translated){const next=original.replace(key,translated);if(node.nodeValue!==next) node.nodeValue=next;}
+    else if(lang==="es" && node.nodeValue!==original) node.nodeValue=original;
+  }
+  document.documentElement.lang=lang;
+  const titleMap={es:"Resumen",ca:"Resum",en:"Dashboard"};
+  const pageTitle=$("page-title"); if(pageTitle && !$("page-inicio").classList.contains("active")){
+    const page=document.querySelector(".page.active")?.id?.replace("page-","");
+    const names={es:{calendario:"Calendario",asignaturas:"Asignaturas",recuperaciones:"Recuperaciones",configuracion:"Configuración",cuenta:"Cuenta"},ca:{calendario:"Calendari",asignaturas:"Assignatures",recuperaciones:"Recuperacions",configuracion:"Configuració",cuenta:"Compte"},en:{calendario:"Calendar",asignaturas:"Subjects",recuperaciones:"Resits",configuracion:"Settings",cuenta:"Account"}};
+    pageTitle.textContent=(names[lang]||names.es)[page]||titleMap[lang];
+  } else if(pageTitle) pageTitle.textContent=titleMap[lang];
+}
+const languageObserver=new MutationObserver(()=>{if(!languageObserver.busy){languageObserver.busy=true;requestAnimationFrame(()=>{applyLanguage();languageObserver.busy=false;});}});
+languageObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
+$("app-language")?.addEventListener("change",()=>{appSettings.language=$("app-language").value;localStorage.setItem("sp-settings",JSON.stringify(appSettings));applyLanguage();});
 function setupCourseYear(){const select=$("course-year");if(!select)return;const now=new Date(),year=now.getMonth()>=8?now.getFullYear():now.getFullYear()-1;const current=appSettings.courseYear||`${year}-${year+1}`;select.innerHTML="";for(let y=year-2;y<=year+2;y++){const value=`${y}-${y+1}`,o=document.createElement("option");o.value=value;o.textContent=value;select.appendChild(o)}select.value=current;select.addEventListener("change",()=>{appSettings.courseYear=select.value;localStorage.setItem("sp-settings",JSON.stringify(appSettings))})}
 $("settings-save")?.addEventListener("click",saveSettings);
 $("subject-exam-add")?.addEventListener("click",()=>startExamCreation());
 async function initialize(){
   $("today-label").textContent=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
-  setupCourseYear();applyTheme();
+  setupCourseYear();applyTheme();applyLanguage();
   const firstName=currentUser?.user_metadata?.name||currentUser?.email?.split("@")[0]||"estudiante";
   if($("welcome-greeting")) $("welcome-greeting").textContent=`¡Hola, ${firstName}!`;
   if(supabaseClient){
