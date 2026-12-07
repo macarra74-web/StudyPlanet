@@ -12,37 +12,38 @@
 </head>
 <body>
   <aside class="sidebar">
-    <a class="brand" href="#inicio"><span class="brand-mark">🪐</span><span>StudyPlanet</span></a>
+    <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2"/><ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(-28 12 12)"/><path d="M17.8 5.2h.01"/></svg></span><span>StudyPlanet</span></a>
     <p class="nav-caption">MI ESPACIO</p>
     <nav id="main-nav">
-      <a class="nav-link active" href="#inicio" data-page="inicio">▦ <span>Resumen</span></a>
-      <a class="nav-link" href="#calendario" data-page="calendario">▦ <span>Calendario</span></a>
-      <a class="nav-link" href="#asignaturas" data-page="asignaturas">▤ <span>Asignaturas</span></a>
-      <a class="nav-link" href="#recuperaciones" data-page="recuperaciones">↗ <span>Recuperaciones</span></a>
+      <a class="nav-link active" href="#inicio" data-page="inicio"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Resumen</span></a>
+      <a class="nav-link" href="#calendario" data-page="calendario"><span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18M8 13h3M8 17h3M15 13h2"/></svg></span><span>Calendario</span></a>
+      <a class="nav-link" href="#asignaturas" data-page="asignaturas"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 4.5V21M8 6h8M8 10h8"/></svg></span><span>Asignaturas</span></a>
+      <a class="nav-link" href="#recuperaciones" data-page="recuperaciones"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 1M4 17l2 1a7 7 0 0 0 12.5-3"/></svg></span><span>Recuperaciones</span></a>
+      <a class="nav-link" href="#configuracion" data-page="configuracion"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.9-2 2-1.9-1.1a8 8 0 0 1-1.7.7l-.5 2.2h-2.8l-.5-2.2a8 8 0 0 1-1.7-.7L7.6 19l-2-2 1.1-1.9a8 8 0 0 1-.7-1.7L3.8 13v-2.8L6 9.7a8 8 0 0 1 .7-1.7L5.6 6.1l2-2 1.9 1.1a8 8 0 0 1 1.7-.7l.5-2.2h2.8l.5 2.2a8 8 0 0 1 1.7.7l1.9-1.1 2 2-1.1 1.9a8 8 0 0 1 .7 1.7l2.2.5V13l-2.2.5a8 8 0 0 1-.7 1.5z"/></svg></span><span>Configuración</span></a>
+      <a class="nav-link" href="#cuenta" data-page="cuenta"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span><span>Cuenta</span></a>
     </nav>
-    <div class="sidebar-bottom">
-      <div class="user-chip"><div class="avatar">S</div><div><strong id="user-label">Modo de prueba</strong><small id="sync-label">Guardado en este dispositivo</small></div></div>
-      <button id="auth-open" class="button button-quiet full">Iniciar sesión / Crear cuenta</button>
-    </div>
+
   </aside>
 
   <main class="main">
     <header class="topbar">
       <div><p class="eyebrow">TU ESPACIO DE ESTUDIO</p><h1 id="page-title">Resumen</h1></div>
-      <div class="top-actions"><span id="today-label" class="today-label"></span><button class="button button-primary" id="quick-exam">＋ Añadir examen</button></div>
+      <div class="top-actions"><div class="course-date"><label for="course-year">Curso académico</label><select id="course-year" aria-label="Curso académico"></select></div><span id="today-label" class="today-label"></span></div>
     </header>
 
     <section class="page active" id="page-inicio">
-      <div class="welcome-card"><div><p class="eyebrow light">UN PASO A LA VEZ</p><h2>Organiza tu curso.<br>Alcanza tus objetivos.</h2><p>Ten tus asignaturas, apuntes y exámenes en un solo lugar.</p></div><div class="welcome-emoji">📚</div></div>
+      <div class="welcome-card welcome-compact"><div><p class="eyebrow light">TU ESPACIO DE ESTUDIO</p><h2 id="welcome-greeting">¡Hola!</h2><p id="welcome-phrase">Cada pequeño avance cuenta. Sigue a tu ritmo.</p></div><div class="welcome-emoji" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 5 59 38 92 50 59 61 50 95 39 61 6 50 39 38Z"/><circle cx="77" cy="20" r="5"/><circle cx="20" cy="78" r="3"/></svg></div></div>
       <div class="stats-grid">
-        <article class="stat-card dashboard-link" data-dashboard-go="asignaturas" role="button" tabindex="0" title="Ir a asignaturas"><span class="stat-icon purple">▤</span><div><small>Asignaturas</small><strong id="stat-subjects">0</strong></div></article>
-        <article class="stat-card dashboard-link" data-dashboard-go="calendario" role="button" tabindex="0" title="Ir al calendario"><span class="stat-icon blue">▣</span><div><small>Próximos exámenes</small><strong id="stat-exams">0</strong></div></article>
-        <article class="stat-card dashboard-link" data-dashboard-go="passed" role="button" tabindex="0" title="Ver exámenes aprobados"><span class="stat-icon green">✓</span><div><small>Unidades aprobadas</small><strong id="stat-passed">0</strong></div></article>
-        <article class="stat-card dashboard-link" data-dashboard-go="recover" role="button" tabindex="0" title="Ver exámenes por recuperar"><span class="stat-icon orange">↻</span><div><small>Por recuperar</small><strong id="stat-failed">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="asignaturas" role="button" tabindex="0" title="Ir a asignaturas"><span class="stat-icon purple"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 4.5V21M8 6h8M8 10h8"/></svg></span><div><small>Asignaturas</small><strong id="stat-subjects">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="calendario" role="button" tabindex="0" title="Ir al calendario"><span class="stat-icon blue"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18M8 13h3M8 17h3"/></svg></span><div><small>Próximos exámenes</small><strong id="stat-exams">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="passed" role="button" tabindex="0" title="Ver exámenes aprobados"><span class="stat-icon green"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><small>Unidades aprobadas</small><strong id="stat-passed">0</strong></div></article>
+        <article class="stat-card dashboard-link" data-dashboard-go="recover" role="button" tabindex="0" title="Ver exámenes por recuperar"><span class="stat-icon orange"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 1M4 17l2 1a7 7 0 0 0 12.5-3"/></svg></span><div><small>Por recuperar</small><strong id="stat-failed">0</strong></div></article>
       </div>
       <div class="content-grid">
         <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LO QUE VIENE</p><h2>Próximos exámenes</h2></div><a href="#calendario" class="text-link" data-go="calendario">Ver calendario →</a></div><div id="dashboard-exams" class="stack-list"></div></section>
-        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">TU PROGRESO</p><h2>Estado del curso</h2></div></div><div id="dashboard-progress" class="progress-list"></div></section>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">TU PROGRESO</p><h2>Tu progreso general</h2></div></div><div id="dashboard-progress" class="progress-list"></div></section>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">TU ACTIVIDAD</p><h2>Últimas actividades</h2></div></div><div id="dashboard-activity" class="stack-list"></div></section>
+        <section class="panel tip-panel"><div class="panel-heading"><div><p class="eyebrow">UN CONSEJO PARA TI</p><h2>Consejo de StudyPlanet</h2></div><span class="tip-icon"><svg viewBox="0 0 24 24"><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z"/></svg></span></div><p>Divide el estudio en pequeños objetivos y deja pausas entre sesiones. La constancia también es progreso.</p></section>
       </div>
     </section>
 
@@ -60,10 +61,10 @@
     </section>
 
     <section class="page" id="page-asignaturas">
-      <div class="section-intro"><div><p class="eyebrow">TU CURSO</p><h2>Mis asignaturas</h2><p>Crea tus materias y organiza el contenido por unidades temáticas.</p></div><button class="button button-primary" id="subject-add">＋ Nueva asignatura</button></div>
+      <div class="section-intro"><div><p class="eyebrow">TU CURSO</p><h2>Mis asignaturas</h2><p>Crea tus materias y organiza el contenido por unidades temáticas.</p></div><div class="section-actions"><button class="button button-quiet" id="subject-exam-add">＋ Añadir examen</button><button class="button button-primary" id="subject-add">＋ Nueva asignatura</button></div></div>
       <div id="subjects-grid" class="subjects-grid"></div>
       <div id="subject-detail" class="panel detail-panel hidden">
-        <div class="detail-header"><button class="back-button" id="back-subjects">← Todas las asignaturas</button><div class="detail-title"><div class="subject-icon" id="detail-icon">📘</div><div><p class="eyebrow">ASIGNATURA</p><h2 id="detail-name"></h2></div></div><button class="button button-primary" id="unit-add">＋ Añadir unidad</button></div>
+        <div class="detail-header"><button class="back-button" id="back-subjects">← Todas las asignaturas</button><div class="detail-title"><div class="subject-icon" id="detail-icon"><svg viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 4.5V21M8 6h8M8 10h8"/></svg></div><div><p class="eyebrow">ASIGNATURA</p><h2 id="detail-name"></h2></div></div><button class="button button-primary" id="unit-add">＋ Añadir unidad</button></div>
         <div id="units-list" class="units-list"></div>
       </div>
     </section>
@@ -72,16 +73,26 @@
       <div class="section-intro"><div><p class="eyebrow">SEGUIMIENTO ACADÉMICO</p><h2>Mis recuperaciones</h2><p>Identifica las unidades suspendidas o que todavía no tienen nota.</p></div></div>
       <div class="notice">Las notas de 5 o más se consideran aprobadas. Las notas inferiores a 5 aparecen como suspensas.</div>
       <div class="status-tabs">
-        <button class="status-tab active" data-status-view="recover">↻ Recuperar</button>
-        <button class="status-tab" data-status-view="passed">✓ Aprobados</button>
-        <button class="status-tab" data-status-view="pending">◷ Sin evaluar</button>
+        <button class="status-tab active" data-status-view="recover"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 1M4 17l2 1a7 7 0 0 0 12.5-3"/></svg> Recuperar</button>
+        <button class="status-tab" data-status-view="passed"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg> Aprobados</button>
+        <button class="status-tab" data-status-view="pending"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Sin evaluar</button>
       </div>
       <div id="recovery-list" class="recovery-list"></div>
       <div id="approved-list" class="recovery-list hidden"></div>
       <div id="pending-list" class="recovery-list hidden"></div>
     </section>
-
-    <footer>StudyPlanet · Tu curso, organizado en un solo planeta 🪐</footer>
+    <section class="page" id="page-configuracion">
+      <div class="section-intro"><div><p class="eyebrow">PERSONALIZA TU ESPACIO</p><h2>Configuración</h2><p>Adapta StudyPlanet a tus preferencias.</p></div></div>
+      <section class="panel settings-panel"><h3>Preferencias</h3><div class="settings-grid">
+        <label>Idioma<select id="app-language"><option value="es">Español</option><option value="ca">Català</option><option value="en">English</option></select></label>
+        <label>Apariencia<select id="app-theme"><option value="dark">Modo oscuro</option><option value="light">Modo claro</option></select></label>
+      </div><div class="settings-actions"><button class="button button-primary" id="settings-save">Guardar configuración</button><span id="settings-status" class="muted"></span></div></section>
+    </section>
+    <section class="page" id="page-cuenta">
+      <div class="section-intro"><div><p class="eyebrow">TU PERFIL</p><h2>Cuenta</h2><p>Gestiona el acceso y la sincronización de tus datos.</p></div></div>
+      <section class="panel account-panel"><div class="account-avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></div><div><h3 id="account-status">Modo de prueba</h3><p id="account-email" class="muted">Los datos se guardan en este dispositivo.</p></div><button id="auth-open" class="button button-primary">Iniciar sesión / Crear cuenta</button></section>
+    </section>
+    <footer>StudyPlanet · Tu curso, organizado en un solo lugar</footer>
   </main>
 
   <!-- Modal genérico -->

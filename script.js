@@ -26,7 +26,17 @@ let authMode = "login";
 let activeUnitTab = "documents";
 let editingExamId = null;
 
+let appSettings = loadAppSettings();
+function loadAppSettings(){try{return JSON.parse(localStorage.getItem("sp-settings"))||{language:"es",theme:"dark",courseYear:"2026-2027"}}catch{return {language:"es",theme:"dark",courseYear:"2026-2027"}}}
+
 const $ = id => document.getElementById(id);
+const svgIcon = (name, cls = "") => {
+  const paths = { book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 4.5V21M8 6h8M8 10h8"/>',
+    layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+    refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 1M4 17l2 1a7 7 0 0 0 12.5-3"/>',
+    check:'<path d="m5 12 4 4L19 6"/>' };
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.book}</svg>`;
+};
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function dateKey(date) {
@@ -114,9 +124,12 @@ function saveLocalIfNeeded() { if (!currentUser) localSave(); }
 function showPage(name) {
   document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===`page-${name}`));
   document.querySelectorAll(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.page===name));
-  const titles={inicio:"Resumen",calendario:"Calendario",asignaturas:"Asignaturas",recuperaciones:"Recuperaciones"};
+  const titles={inicio:"Resumen",calendario:"Calendario",asignaturas:"Asignaturas",recuperaciones:"Recuperaciones",configuracion:"Configuración",cuenta:"Cuenta"};
   $("page-title").textContent=titles[name]||"StudyPlanet";
   if(name==="calendario") renderCalendar();
+  
+  if(name==="configuracion") renderSettings();
+  if(name==="cuenta") updateUserUI();
 }
 function saveNavigationState(state, hash, replace=false) {
   const method = replace ? "replaceState" : "pushState";
@@ -174,6 +187,7 @@ window.addEventListener("popstate", event => {
 function renderAll() { renderSubjects(); renderDashboard(); renderCalendar(); renderRecoveries(); updateUserUI(); }
 function renderDashboard() {
   $("stat-subjects").textContent=subjects.length;
+  const activity=$("dashboard-activity");if(activity){const recent=[...exams].sort((a,b)=>String(b.created_at||b.exam_date||"").localeCompare(String(a.created_at||a.exam_date||""))).slice(0,4);activity.innerHTML=recent.length?recent.map(e=>{const s=subjects.find(x=>x.id===e.subject_id);return `<div class="list-row activity-row"><span class="mini-icon">${svgIcon("book")}</span><div class="list-row-copy"><strong>${esc(s?.name||"Asignatura")}</strong><small>${e.exam_date?niceDate(e.exam_date):"Fecha pendiente"}</small></div><span class="pill ${getGradeStatus(e.grade)}">${e.grade==null?"Pendiente":`${e.grade}/10`}</span></div>`}).join(""):'<div class="empty">Tus últimas actividades aparecerán aquí.</div>';}
   // En el resumen solo contamos el examen más reciente de cada unidad.
   // Si ya tiene nota (aprobado o suspendido), está completado y no aparece como próximo.
   const upcoming=units.map(unit=>latestExam(unit.id)).filter(e=>e && e.exam_date && e.exam_date>=dateKey(new Date()) && getGradeStatus(e.grade)==="pending").sort((a,b)=>a.exam_date.localeCompare(b.exam_date));
@@ -184,7 +198,7 @@ function renderDashboard() {
   if(!upcoming.length) host.innerHTML='<div class="empty">Todavía no tienes exámenes programados.</div>';
   upcoming.slice(0,5).forEach(e=>{
     const unit=units.find(u=>u.id===e.unit_id), subject=subjects.find(s=>s.id===e.subject_id);
-    const row=document.createElement("div"); row.className="list-row dashboard-clickable"; row.tabIndex=0; row.setAttribute("role","button"); row.innerHTML=`<div><strong>${esc(e.title||unit?.name||"Examen")}</strong><small>${esc(subject?.name||"Asignatura")} · ${esc(unit?.name||"Unidad")} · ${niceDate(e.exam_date)}</small></div><span class="pill">Próximo</span>`;
+    const row=document.createElement("div"); row.className="list-row exam-row dashboard-clickable"; row.tabIndex=0; row.setAttribute("role","button"); row.innerHTML=`<span class="mini-icon calendar-mini">${svgIcon("layers")}</span><div class="list-row-copy"><strong>${esc(e.title||unit?.name||"Examen")}</strong><small>${esc(subject?.name||"Asignatura")} · ${esc(unit?.name||"Unidad")} · ${niceDate(e.exam_date)}</small></div><span class="pill">Próximo</span>`;
     const goCalendar=()=>{navigateToPage("calendario");calendarCursor=new Date(e.exam_date+"T12:00:00");selectedDate=e.exam_date;renderCalendar()};
     row.addEventListener("click",goCalendar); row.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();goCalendar()}}); host.appendChild(row);
   });
@@ -203,7 +217,7 @@ function renderSubjects() {
   if(!subjects.length) grid.innerHTML='<div class="panel empty">Todavía no has creado asignaturas. Pulsa «Nueva asignatura» para empezar.</div>';
   subjects.forEach((s,i)=>{
     const su=units.filter(u=>u.subject_id===s.id), failed=su.filter(u=>{const e=latestExam(u.id);return e&&getGradeStatus(e.grade)==="fail"}).length;
-    const card=document.createElement("article"); card.className="subject-card"; card.innerHTML=`<div class="subject-card-top"><div class="subject-icon">${["📘","📐","🧪","💻","🌍","📝"][i%6]}</div><span class="pill">${su.length} UT</span></div><h3>${esc(s.name)}</h3><p>${failed?`${failed} unidad(es) suspendida(s)`:"Organiza tus unidades y apuntes"}</p><div class="subject-stats"><span>▤ ${su.length} unidades</span><span>↻ ${failed} por recuperar</span></div>`;
+    const card=document.createElement("article"); card.className="subject-card"; card.innerHTML=`<div class="subject-card-top"><div class="subject-icon">${svgIcon("book")}</div><span class="pill">${su.length} UT</span></div><h3>${esc(s.name)}</h3><p>${failed?`${failed} unidad(es) suspendida(s)`:"Organiza tus unidades y apuntes"}</p><div class="subject-stats"><span>${svgIcon("layers")} ${su.length} unidades</span><span>${svgIcon("refresh")} ${failed} por recuperar</span></div>`;
     card.addEventListener("click",()=>openSubject(s.id)); grid.appendChild(card);
   });
   $("subject-detail").classList.toggle("hidden",!selectedSubjectId);
@@ -216,7 +230,7 @@ function openSubject(id, addHistory=true) {
 }
 function renderSubjectDetail() {
   const s=subjects.find(x=>x.id===selectedSubjectId); if(!s){selectedSubjectId=null;renderSubjects();return;}
-  $("detail-name").textContent=s.name; $("detail-icon").textContent="📘";
+  $("detail-name").textContent=s.name; $("detail-icon").innerHTML=svgIcon("book");
   const host=$("units-list"); host.innerHTML="";
   const list=units.filter(u=>u.subject_id===s.id).sort((a,b)=>(a.position||0)-(b.position||0));
   if(!list.length) host.innerHTML='<div class="empty">Esta asignatura todavía no tiene unidades. Añade la primera UT.</div>';
@@ -413,7 +427,6 @@ function renderCalendar(){
 }
 $("prev-month").addEventListener("click",()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()});
 $("next-month").addEventListener("click",()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()});
-$("quick-exam").addEventListener("click",()=>startExamCreation());
 $("calendar-add").addEventListener("click",()=>startExamCreation());
 function startExamCreation(){
   if(!subjects.length){toast("Primero crea una asignatura y una unidad.");showPage("asignaturas");return}
@@ -452,9 +465,10 @@ $("modal-close").addEventListener("click",closeModal);$("modal-cancel").addEvent
 $("modal-backdrop").addEventListener("click",e=>{if(e.target===$("modal-backdrop"))closeModal()});
 
 function updateUserUI(){
-  $("user-label").textContent=currentUser?.email||"Modo de prueba";
-  $("sync-label").textContent=currentUser?"Sincronizado con Supabase":"Guardado en este dispositivo";
-  $("auth-open").textContent=currentUser?"Cuenta conectada":"Iniciar sesión / Crear cuenta";
+  const status=$("account-status"),email=$("account-email"),button=$("auth-open");
+  if(status) status.textContent=currentUser?"Cuenta conectada":"Modo de prueba";
+  if(email) email.textContent=currentUser?(currentUser.email||"Sesión iniciada")+" · Datos sincronizados con Supabase":"Los datos se guardan en este dispositivo.";
+  if(button) button.textContent=currentUser?"Gestionar cuenta":"Iniciar sesión / Crear cuenta";
 }
 function clearAuthFields(){
   $("auth-form").reset();
@@ -570,8 +584,27 @@ $("auth-delete").addEventListener("click",async()=>{
     button.textContent="Eliminar mi cuenta";
   }
 });
+
+function renderSettings(){
+  if($("app-language")) $("app-language").value=appSettings.language||"es";
+  if($("app-theme")) $("app-theme").value=appSettings.theme||"dark";
+}
+function saveSettings(){
+  appSettings={...appSettings,language:$("app-language").value,theme:$("app-theme").value};
+  localStorage.setItem("sp-settings",JSON.stringify(appSettings));
+  applyTheme();
+  $("settings-status").textContent="Preferencias guardadas en este dispositivo.";
+  toast("Configuración guardada.");
+}
+function applyTheme(){document.body.classList.toggle("light-theme",appSettings.theme==="light")}
+function setupCourseYear(){const select=$("course-year");if(!select)return;const now=new Date(),year=now.getMonth()>=8?now.getFullYear():now.getFullYear()-1;const current=appSettings.courseYear||`${year}-${year+1}`;select.innerHTML="";for(let y=year-2;y<=year+2;y++){const value=`${y}-${y+1}`,o=document.createElement("option");o.value=value;o.textContent=value;select.appendChild(o)}select.value=current;select.addEventListener("change",()=>{appSettings.courseYear=select.value;localStorage.setItem("sp-settings",JSON.stringify(appSettings))})}
+$("settings-save")?.addEventListener("click",saveSettings);
+$("subject-exam-add")?.addEventListener("click",()=>startExamCreation());
 async function initialize(){
   $("today-label").textContent=new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+  setupCourseYear();applyTheme();
+  const firstName=currentUser?.user_metadata?.name||currentUser?.email?.split("@")[0]||"estudiante";
+  if($("welcome-greeting")) $("welcome-greeting").textContent=`¡Hola, ${firstName}!`;
   if(supabaseClient){
     const {data}=await supabaseClient.auth.getSession();currentUser=data.session?.user||null;
     supabaseClient.auth.onAuthStateChange(async(event,session)=>{
@@ -593,7 +626,7 @@ async function initialize(){
   }
   try{await refreshData()}catch(err){console.error(err);toast("No se pudieron cargar los datos: "+err.message)}
   const hash=location.hash.replace("#","");
-  const initialPage=["inicio","calendario","asignaturas","recuperaciones"].includes(hash)?hash:"inicio";
+  const initialPage=["inicio","calendario","asignaturas","recuperaciones","configuracion","cuenta"].includes(hash)?hash:"inicio";
   showPage(initialPage);
   saveNavigationState({studyPlanet:true, page:initialPage}, `#${initialPage}`, true);
 }
