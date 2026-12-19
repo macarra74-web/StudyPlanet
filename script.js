@@ -1,3 +1,12 @@
+// ======================================================
+// STUDYPLANET - gestión académica y preparación Supabase
+// Funciona en modo local. Al configurar Supabase, sincroniza
+// asignaturas, unidades, exámenes y documentos por usuario.
+// ======================================================
+
+const SUPABASE_URL = "https://zxsaulavhxttyuvofnls.supabase.co/"; // Pega aquí la URL de tu proyecto Supabase
+const SUPABASE_ANON_KEY = "sb_publishable_L9gNZDovWSkrmQiLahmAMg_2817UCEf"; // Pega aquí la clave anon/public
+const STORAGE_BUCKET = "studyplanet-files";
 
 const hasSupabaseConfig = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const supabaseClient = hasSupabaseConfig
