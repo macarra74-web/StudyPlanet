@@ -217,8 +217,14 @@ function renderSubjects() {
   if(!subjects.length) grid.innerHTML='<div class="panel empty">Todavía no has creado asignaturas. Pulsa «Nueva asignatura» para empezar.</div>';
   subjects.forEach((s,i)=>{
     const su=units.filter(u=>u.subject_id===s.id), failed=su.filter(u=>{const e=latestExam(u.id);return e&&getGradeStatus(e.grade)==="fail"}).length;
-    const card=document.createElement("article"); card.className="subject-card"; card.innerHTML=`<div class="subject-card-top"><div class="subject-icon">${svgIcon("book")}</div><span class="pill">${su.length} UT</span></div><h3>${esc(s.name)}</h3><p>${failed?`${failed} unidad(es) suspendida(s)`:"Organiza tus unidades y apuntes"}</p><div class="subject-stats"><span>${svgIcon("layers")} ${su.length} unidades</span><span>${svgIcon("refresh")} ${failed} por recuperar</span></div>`;
-    card.addEventListener("click",()=>openSubject(s.id)); grid.appendChild(card);
+    const card=document.createElement("article"); card.className="subject-card"; card.style.position="relative";
+    card.innerHTML=`<div class="subject-card-top"><div class="subject-icon">${svgIcon("book")}</div><span class="pill">${su.length} UT</span></div><h3>${esc(s.name)}</h3><p>${failed?`${failed} unidad(es) suspendida(s)`:"Organiza tus unidades y apuntes"}</p><div class="subject-stats"><span>${svgIcon("layers")} ${su.length} unidades</span><span>${svgIcon("refresh")} ${failed} por recuperar</span></div>`;
+    const actions=document.createElement("div"); actions.className="subject-management-actions";
+    actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;position:relative;z-index:2";
+    actions.innerHTML='<button type="button" class="small-button" data-subject-edit>Editar nombre</button><button type="button" class="small-button" data-subject-delete>Eliminar asignatura</button>';
+    actions.querySelector("[data-subject-edit]").addEventListener("click",event=>{event.stopPropagation();editSubject(s.id)});
+    actions.querySelector("[data-subject-delete]").addEventListener("click",event=>{event.stopPropagation();removeSubject(s.id)});
+    card.addEventListener("click",()=>openSubject(s.id)); card.appendChild(actions); grid.appendChild(card);
   });
   $("subject-detail").classList.toggle("hidden",!selectedSubjectId);
   if(selectedSubjectId) renderSubjectDetail();
@@ -251,6 +257,53 @@ $("subject-add").addEventListener("click",()=>openFormModal("Nueva asignatura","
   if(currentUser) row.user_id=currentUser.id;
   const saved=await insertRow("subjects",row);subjects.push(saved);saveLocalIfNeeded();renderAll();toast("Asignatura creada.");
 }));
+async function editSubject(id){
+  const subject=subjects.find(item=>item.id===id); if(!subject) return;
+  openFormModal("Editar asignatura","Cambia el nombre sin perder su contenido",[{name:"name",label:"Nombre de la asignatura",value:subject.name,required:true}],async values=>{
+    const name=values.name.trim();
+    if(!name) throw Error("Escribe un nombre para la asignatura.");
+    if(subjects.some(item=>item.id!==id&&item.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase())) throw Error("Ya existe una asignatura con ese nombre.");
+    await updateRow("subjects",id,{name});
+    subject.name=name; saveLocalIfNeeded(); renderAll();
+    if(selectedSubjectId===id) renderSubjectDetail();
+    toast("Nombre de la asignatura actualizado.");
+  });
+}
+
+async function removeSubject(id){
+  const subject=subjects.find(item=>item.id===id); if(!subject) return;
+  const subjectUnits=units.filter(unit=>unit.subject_id===id);
+  const unitIds=subjectUnits.map(unit=>unit.id);
+  const subjectDocs=documents.filter(doc=>unitIds.includes(doc.unit_id));
+  const subjectExams=exams.filter(exam=>exam.subject_id===id||unitIds.includes(exam.unit_id));
+  const summary=`Se eliminará «${subject.name}» y todo su contenido:\n\n• ${subjectUnits.length} unidad(es)\n• ${subjectExams.length} examen(es) y sus notas\n• ${subjectDocs.length} documento(s) y sus archivos\n\nEsta acción no se puede deshacer. ¿Continuar?`;
+  if(!window.confirm(summary)) return;
+  try{
+    if(currentUser&&supabaseClient){
+      const paths=subjectDocs.map(doc=>doc.file_path).filter(Boolean);
+      for(let i=0;i<paths.length;i+=100){
+        const {error}=await supabaseClient.storage.from(STORAGE_BUCKET).remove(paths.slice(i,i+100));
+        if(error) throw error;
+      }
+      for(const doc of subjectDocs) await deleteRow("documents",doc.id);
+      for(const exam of subjectExams) await deleteRow("exams",exam.id);
+      for(const unit of subjectUnits) await deleteRow("units",unit.id);
+      await deleteRow("subjects",id);
+    }
+    documents=documents.filter(doc=>!unitIds.includes(doc.unit_id));
+    exams=exams.filter(exam=>exam.subject_id!==id&&!unitIds.includes(exam.unit_id));
+    units=units.filter(unit=>unit.subject_id!==id);
+    subjects=subjects.filter(item=>item.id!==id);
+    if(selectedSubjectId===id){selectedSubjectId=null;selectedUnitId=null;$("unit-backdrop").classList.add("hidden");}
+    saveLocalIfNeeded(); renderAll(); showPage("asignaturas");
+    toast("Asignatura y todo su contenido eliminados.");
+  }catch(error){
+    console.error("Error eliminando asignatura:",error);
+    alert("No se pudo completar el borrado. Detalle: "+(error.message||"Error desconocido"));
+    try{await refreshData()}catch(refreshError){console.error(refreshError)}
+  }
+}
+
 $("back-subjects").addEventListener("click",(event)=>{
   event.preventDefault();
   // Volver directamente al listado; no depender del historial del navegador.
